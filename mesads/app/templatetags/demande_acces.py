@@ -1,5 +1,4 @@
 from django import template
-
 from mesads.app.models import DemandeAcces
 
 register = template.Library()
