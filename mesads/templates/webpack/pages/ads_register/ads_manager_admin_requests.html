@@ -97,9 +97,7 @@
                   <td>{{ ads_manager_request.created_at|date:"d/m/Y" }}</td>
                   <td>{{ ads_manager_request.user.last_login|date:"d/m/Y" }}</td>
                   <td>
-                    <p class="fr-badge {{ads_manager_request|statut_css_class}} fr-badge--no-icon">
-                      {{ads_manager_request.get_statut_display}}
-                    </p>
+                    {% statut_demande ads_manager_request %}
                   </td>
                   <td>{{ ads_manager_request.expire_at|date:"d/m/Y"|default:"-" }}</td>
                   <td>
@@ -128,7 +126,7 @@
                         <li>
                           <form method="post" action="{% url 'app.ads-manager-admin-request-change' prefecture_id=ads_manager_administrator.prefecture.id ads_manager_request_id=ads_manager_request.id action='renouveler' %}">
                             {% csrf_token %}
-                            <button type="submit" class="fr-btn fr-btn--tertiary">Renouveler</button>
+                            <button type="submit" class="fr-btn">Renouveler</button>
                           </form>
                         </li>
                       {% endif %}

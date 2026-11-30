@@ -1,5 +1,6 @@
 {% extends "base_container.html" %}
 {% load static %}
+{% load demande_acces %}
 
 {% block breadcrumb %}
   <li>
@@ -50,7 +51,7 @@
                   <tr>
                     <td>{{permission_gestionnaire.ads_manager.human_name}}</td>
                     <td>{{permission_gestionnaire.expire_at}}</td>
-                    <td>{{permission_gestionnaire.get_statut_display}}</td>
+                    <td>{% statut_demande permission_gestionnaire %}</td>
                     <td>
                       {% if permission_gestionnaire.renouvelable %}
 
@@ -59,7 +60,7 @@
                         {% else %}
                           <form action="{% url 'app.ads-manager.renouvellement_demande_gestion' manager_id=permission_gestionnaire.ads_manager.id %}" method="post">
                             {% csrf_token %}
-                            <button type="submit" class="fr-btn">Renouveler</button>
+                            <button type="submit" class="fr-btn">Demander le renouvellement</button>
                           </form>
                         {% endif %}
 
@@ -99,7 +100,7 @@
                   <tr>
                     <td>{{permission_prefecture.administrator.prefecture}}</td>
                     <td>{{permission_prefecture.expire_at}}</td>
-                    <td>{{permission_prefecture.get_statut_display}}</td>
+                    <td>{% statut_demande permission_prefecture %}</td>
                     <td>
                       {% if permission_prefecture.renouvelable %}
                         {% if permission_prefecture.demande_renouvellement %}
@@ -107,7 +108,7 @@
                         {% else %}
                           <form action="{% url 'app.ads-manager-admin.renouvellement_demande_gestion' prefecture_id=permission_prefecture.administrator.prefecture.id %}" method="post">
                             {% csrf_token %}
-                            <button type="submit" class="fr-btn">Renouveler</button>
+                            <button type="submit" class="fr-btn">Demander le renouvellement</button>
                           </form>
                         {% endif %}
                       {% else %}

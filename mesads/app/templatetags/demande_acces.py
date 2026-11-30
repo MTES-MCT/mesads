@@ -5,13 +5,21 @@ from mesads.app.models import DemandeAcces
 register = template.Library()
 
 
-@register.filter
-def statut_css_class(obj):
+@register.inclusion_tag("app/demande_acces/statut_demande_acces.html")
+def statut_demande(obj):
     if obj.statut == DemandeAcces.ACCEPTE:
-        return "fr-badge--success"
+        return {
+            "class": "fr-badge--success",
+            "text": obj.get_statut_display(),
+            "demande_renouvellement": obj.demande_renouvellement,
+        }
     elif obj.statut == DemandeAcces.EXPIRE:
-        return "fr-badge--warning"
+        return {
+            "class": "fr-badge--warning",
+            "text": obj.get_statut_display(),
+            "demande_renouvellement": obj.demande_renouvellement,
+        }
     elif obj.statut == DemandeAcces.REFUSE:
-        return "fr-badge--error"
+        return {"class": "fr-badge--error", "text": obj.get_statut_display()}
     else:
-        return "fr-badge--info"
+        return {"class": "fr-badge--info", "text": obj.get_statut_display()}

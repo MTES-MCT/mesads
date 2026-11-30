@@ -1,6 +1,3 @@
-from datetime import date
-
-from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.staticfiles import finders
@@ -10,7 +7,6 @@ from django.db.models import F, Q
 from django.db.models.functions import Collate
 from django.http import Http404, HttpResponseRedirect
 from django.template.loader import render_to_string
-from django.utils import timezone
 
 from mesads.app.models import ADSManagerAdministrator, DemandeGestionPrefecture
 from mesads.common.mail import envoi_email
@@ -58,7 +54,7 @@ class DemandeGestionPrefectureAdmin(admin.ModelAdmin):
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         if request.method == "POST" and "_renouvellement" in request.POST:
             demande = self.get_object(request, object_id)
-            if demande is None:
+            if demande is None or not demande.renouvelable:
                 raise Http404
 
             if not self.has_change_permission(request, demande):
@@ -76,22 +72,7 @@ class DemandeGestionPrefectureAdmin(admin.ModelAdmin):
         return super().changeform_view(request, object_id, form_url, extra_context)
 
     def renouvellement_demande(self, demande, request):
-        demande.statut = DemandeGestionPrefecture.ACCEPTE
-        demande.expire_at = demande.expire_at + relativedelta(years=2)
-        demande.last_renew = date.today()
-        demande.notified = False
-        demande.demande_renouvellement = False
-
-        demande.save(
-            update_fields=[
-                "statut",
-                "expire_at",
-                "last_renew",
-                "notified",
-                "demande_renouvellement",
-            ]
-        )
-
+        demande.renouvelle()
         self.notification_renouvellement(demande, request)
 
     def notification_renouvellement(self, demande, request):
@@ -114,8 +95,7 @@ class DemandeGestionPrefectureAdmin(admin.ModelAdmin):
                 old_obj.statut != DemandeGestionPrefecture.ACCEPTE
                 and obj.statut == DemandeGestionPrefecture.ACCEPTE
             ):
-                obj.accepted_at = timezone.now()
-                obj.expire_at = obj.accepted_at + relativedelta(years=2)
+                obj.accepte(commit=False)
                 accepted = True
 
         super().save_model(request, obj, form, change)

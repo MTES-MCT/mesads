@@ -313,6 +313,60 @@ class DemandeAcces(models.Model):
     class Meta:
         abstract = True
 
+    def accepte(self, commit=True):
+        self.statut = self.ACCEPTE
+        self.accepted_at = date.today()
+        self.expire_at = self.accepted_at + relativedelta(years=2)
+        self.last_renew = None
+        self.notified = False
+        self.demande_renouvellement = False
+        if not commit:
+            return
+        self.save(
+            update_fields=[
+                "statut",
+                "accepted_at",
+                "expire_at",
+                "last_renew",
+                "notified",
+                "demande_renouvellement",
+            ]
+        )
+
+    def refuse(self):
+        self.statut = self.REFUSE
+        self.accepted_at = None
+        self.expire_at = None
+        self.last_renew = None
+        self.notified = False
+        self.demande_renouvellement = False
+        self.save(
+            update_fields=[
+                "statut",
+                "accepted_at",
+                "expire_at",
+                "last_renew",
+                "notified",
+                "demande_renouvellement",
+            ]
+        )
+
+    def renouvelle(self):
+        self.statut = self.ACCEPTE
+        self.last_renew = date.today()
+        self.expire_at = max(self.last_renew, self.expire_at) + relativedelta(years=2)
+        self.notified = False
+        self.demande_renouvellement = False
+        self.save(
+            update_fields=[
+                "statut",
+                "expire_at",
+                "last_renew",
+                "notified",
+                "demande_renouvellement",
+            ]
+        )
+
     @property
     def renouvelable(self):
         if self.statut not in [self.ACCEPTE, self.EXPIRE]:
@@ -325,11 +379,11 @@ class DemandeAcces(models.Model):
         return False
 
     @property
-    def expiree(self):
+    def is_expired(self):
         return self.statut == self.EXPIRE
 
     @property
-    def acceptee(self):
+    def is_accepted(self):
         return self.statut == self.ACCEPTE
 
 
