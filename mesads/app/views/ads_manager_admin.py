@@ -280,7 +280,7 @@ class ADSManagerRequestsChangeView(ADSManagerAdministratorMixin, View):
 
     def post(self, request, *args, **kwargs):
         action = self.kwargs.get("action")
-        ads_manager_request = get_object_or_404(
+        ads_manager_request: ADSManagerRequest = get_object_or_404(
             ADSManagerRequest,
             pk=self.kwargs.get("ads_manager_request_id"),
             ads_manager__administrator=self.ads_manager_administrator,
@@ -293,16 +293,7 @@ class ADSManagerRequestsChangeView(ADSManagerAdministratorMixin, View):
                 ADSManagerRequest.EN_ATTENTE,
                 ADSManagerRequest.REFUSE,
             ]:
-                ads_manager_request.statut = ADSManagerRequest.ACCEPTE
-                ads_manager_request.accepted_at = date.today()
-                ads_manager_request.expire_at = date.today() + relativedelta(years=2)
-                ads_manager_request.save(
-                    update_fields=[
-                        "statut",
-                        "accepted_at",
-                        "expire_at",
-                    ]
-                )
+                ads_manager_request.accepte()
                 messages.success(
                     self.request,
                     "La demande a bien été acceptée.",
@@ -321,12 +312,7 @@ class ADSManagerRequestsChangeView(ADSManagerAdministratorMixin, View):
                 raise SuspiciousOperation("Invalid action")
 
         if action == self.REFUSER:
-            ads_manager_request.statut = ADSManagerRequest.REFUSE
-            ads_manager_request.save(
-                update_fields=[
-                    "statut",
-                ]
-            )
+            ads_manager_request.refuse()
             messages.success(
                 self.request,
                 "La demande a bien été refusée.",
@@ -348,22 +334,7 @@ class ADSManagerRequestsChangeView(ADSManagerAdministratorMixin, View):
             ):
                 raise SuspiciousOperation("Invalid action")
             else:
-                ads_manager_request.statut = ADSManagerRequest.ACCEPTE
-                ads_manager_request.last_renew = date.today()
-                ads_manager_request.expire_at = max(
-                    date.today(), ads_manager_request.expire_at
-                ) + relativedelta(years=2)
-                ads_manager_request.notified = False
-                ads_manager_request.demande_renouvellement = False
-                ads_manager_request.save(
-                    update_fields=[
-                        "statut",
-                        "last_renew",
-                        "expire_at",
-                        "notified",
-                        "demande_renouvellement",
-                    ]
-                )
+                ads_manager_request.renouvelle()
                 messages.success(
                     self.request,
                     "La demande a bien été renouvelée.",
@@ -393,14 +364,14 @@ class ADSManagerAdminRequestsView(ADSManagerAdministratorMixin, TemplateView):
     ADSManagerRequests and list changes made by ADSManagers."""
 
     template_name = "pages/ads_register/ads_manager_admin_requests.html"
+    ATTENTE_RENOUVELLEMENT = ("attente_renouvellement", "En attente de renouvellement")
 
     def get_context_data(self, **kwargs):
         """
         Populate context with the list of ADSManagerRequest current user can accept.
         """
         context = super().get_context_data(**kwargs)
-        context["statuts"] = ADSManagerRequest.STATUTS
-
+        context["statuts"] = ADSManagerRequest.STATUTS + [self.ATTENTE_RENOUVELLEMENT]
         qs = (
             ADSManagerRequest.objects.select_related(
                 "ads_manager",
@@ -420,7 +391,10 @@ class ADSManagerAdminRequestsView(ADSManagerAdministratorMixin, TemplateView):
             context["selected_id"] = demande_id
 
         if self.request.GET.get("statut"):
-            qs = qs.filter(statut=self.request.GET.get("statut"))
+            if self.request.GET.get("statut") == self.ATTENTE_RENOUVELLEMENT[0]:
+                qs = qs.filter(demande_renouvellement=True)
+            else:
+                qs = qs.filter(statut=self.request.GET.get("statut"))
             context["selected_statut"] = self.request.GET.get("statut")
 
         if self.request.GET.get("search"):

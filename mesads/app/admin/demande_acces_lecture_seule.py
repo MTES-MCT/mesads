@@ -3,7 +3,6 @@ from django.db.models import F, Q
 from django.db.models.functions import Collate
 from django.http import HttpResponseRedirect
 from django.urls import reverse
-from django.utils import timezone
 
 from mesads.app.models import DemandeAccesLectureSeule
 
@@ -27,9 +26,7 @@ class DemandeAccesLectureSeuleAdmin(admin.ModelAdmin):
             changelist_url = reverse(
                 f"admin:{obj._meta.app_label}_{obj._meta.model_name}_changelist"
             )
-            obj.statut = DemandeAccesLectureSeule.ACCEPTE
-            obj.accepted_at = timezone.now().date()
-            obj.save()
+            obj.accepte()
             return HttpResponseRedirect(changelist_url)
 
         elif "_refuser" in request.POST:
@@ -38,9 +35,7 @@ class DemandeAccesLectureSeuleAdmin(admin.ModelAdmin):
             changelist_url = reverse(
                 f"admin:{obj._meta.app_label}_{obj._meta.model_name}_changelist"
             )
-            obj.statut = DemandeAccesLectureSeule.REFUSE
-            obj.accepted_at = None
-            obj.save()
+            obj.refuse()
             return HttpResponseRedirect(changelist_url)
 
         return super().response_change(request, obj)

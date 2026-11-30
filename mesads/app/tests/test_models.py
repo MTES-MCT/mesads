@@ -366,7 +366,7 @@ class TestADSUpdateLog(TestCase):
 def test_expiree(statut, expected):
     demande = DemandeGestionPrefecture(statut=statut)
 
-    assert demande.expiree == expected
+    assert demande.is_expired == expected
 
 
 @pytest.mark.parametrize(
@@ -381,7 +381,7 @@ def test_expiree(statut, expected):
 def test_acceptee(statut, expected):
     demande = DemandeGestionPrefecture(statut=statut)
 
-    assert demande.acceptee == expected
+    assert demande.is_accepted == expected
 
 
 @pytest.mark.parametrize(
