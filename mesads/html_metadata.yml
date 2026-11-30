@@ -110,6 +110,14 @@ urls:
     title: "Les dernières modifications des ADS de votre préfecture"
     description: "Liste des dernières modifications apportées aux ADS de votre préfecture."
 
+  app.liste_attente_inscription_historique:
+    title: "Historique des modifications de l'inscription {{ inscription.numero }} - MesADS"
+    description: "Consultez le journal des modifications apportées à l'inscription {{ inscription.numero }} sur la liste d'attente de {{ ads_manager.content_object.display_fulltext }}."
+
+  app.ads-manager-admin.updates_liste_attente:
+    title: "Les dernières modifications des listes d'attente de votre préfecture"
+    description: "Liste des dernières modifications apportées aux inscriptions sur les listes d'attente de votre préfecture."
+
   app.ads-manager.detail:
     title: "{{ title }}"
     description: "Consultez et gérez l'ensemble des ADS attribuées par {{ ads_manager.content_object.display_fulltext }}."

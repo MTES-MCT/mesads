@@ -14,11 +14,13 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.generic import (
     CreateView,
+    DetailView,
     ListView,
     TemplateView,
     UpdateView,
     View,
 )
+from reversion.views import RevisionMixin
 from weasyprint import CSS, HTML
 
 from mesads.app.forms import (
@@ -39,6 +41,7 @@ from mesads.app.models import (
     ADSUser,
     InscriptionListeAttente,
 )
+from mesads.app.reversion_diff import ModelHistory
 from mesads.app.services.liste_attente import check_and_notify_duplicated
 from mesads.common.context_mixins import ADSManagerMixin
 
@@ -213,7 +216,9 @@ class AttributionListeAttenteView(ADSManagerMixin, AttributionRedirectMixin, Lis
         return context
 
 
-class InscriptionTraitementListeAttenteView(ADSManagerMixin, TemplateView):
+class InscriptionTraitementListeAttenteView(
+    ADSManagerMixin, RevisionMixin, TemplateView
+):
     template_name = "pages/ads_register/liste_attente_traitement_demande.html"
 
     def get_context_data(self, **kwargs):
@@ -380,7 +385,7 @@ class InscriptionTraitementListeAttenteView(ADSManagerMixin, TemplateView):
         return self.render_to_response(self.get_context_data(**kwargs))
 
 
-class InscriptionListeAttenteMixin(ADSManagerMixin):
+class InscriptionListeAttenteMixin(ADSManagerMixin, RevisionMixin):
     """
     Mixin pour les fonctions communes entre la création/modification
     d'inscription a la liste d'attente
@@ -451,7 +456,30 @@ class ModificationInscriptionListeAttenteView(InscriptionListeAttenteMixin, Upda
         return context
 
 
-class ArchivageInscriptionListeAttenteView(ADSManagerMixin, UpdateView):
+class InscriptionListeAttenteHistoryView(ADSManagerMixin, DetailView):
+    template_name = "pages/ads_register/liste_attente_inscription_history.html"
+    model = InscriptionListeAttente
+    pk_url_kwarg = "inscription_id"
+    context_object_name = "inscription"
+
+    def get_queryset(self):
+        # with_deleted : l'historique d'une inscription archivée reste consultable.
+        return InscriptionListeAttente.with_deleted.filter(ads_manager=self.ads_manager)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["history"] = ModelHistory(
+            self.object,
+            ignore_fields=[
+                InscriptionListeAttente._meta.get_field("ads_manager"),
+                InscriptionListeAttente._meta.get_field("date_creation"),
+                InscriptionListeAttente._meta.get_field("derniere_maj"),
+            ],
+        )
+        return context
+
+
+class ArchivageInscriptionListeAttenteView(ADSManagerMixin, RevisionMixin, UpdateView):
     template_name = "pages/ads_register/liste_attente_archivage_inscription.html"
     form_class = ArchivageInscriptionListeAttenteForm
     pk_url_kwarg = "inscription_id"
@@ -525,7 +553,7 @@ class ArchivageConfirmationView(ADSManagerMixin, TemplateView):
     )
 
 
-class RestaurationInscriptionView(ADSManagerMixin, View):
+class RestaurationInscriptionView(ADSManagerMixin, RevisionMixin, View):
     def post(self, request, *args, **kwargs):
         inscription = get_object_or_404(
             InscriptionListeAttente.with_deleted,

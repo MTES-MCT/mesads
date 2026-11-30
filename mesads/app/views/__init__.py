@@ -16,6 +16,7 @@ from .ads_manager import (  # noqa: F401
 )
 from .ads_manager_admin import (  # noqa: F401
     ADSManagerAdministratorListeGestionnaires,
+    ADSManagerAdminListeAttenteUpdatesView,
     ADSManagerAdminRequestsView,
     ADSManagerAdminUpdatesView,
     ADSManagerExportView,
@@ -44,6 +45,7 @@ from .liste_attente import (  # noqa: F401
     DemandeArchiveesView,
     ExportCSVInscriptionListeAttenteView,
     ExportPDFListePubliqueView,
+    InscriptionListeAttenteHistoryView,
     InscriptionTraitementListeAttenteView,
     ListeAttentePublique,
     ListeAttenteView,

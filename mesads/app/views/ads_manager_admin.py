@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import date, timedelta
 
 from dateutil.relativedelta import relativedelta
@@ -26,6 +27,7 @@ from django.urls import reverse
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
 from django.views.generic import CreateView, ListView, TemplateView, View
+from reversion.models import Version
 
 from mesads.app.forms import DemandeGestionPrefectureForm
 from mesads.common.mail import envoi_email
@@ -39,6 +41,7 @@ from ..models import (
     ADSManagerRequest,
     ADSUpdateLog,
     DemandeGestionPrefecture,
+    InscriptionListeAttente,
 )
 from ..services.export import (
     get_ads_data_for_excel_export,
@@ -535,72 +538,83 @@ class PrefectureExportView(ADSManagerAdministratorMixin, ExcelExporter, View):
         )
 
 
+def get_history_entries(model, objects):
+    """Retourne, pour chaque objet, la liste de ses modifications enregistrées
+    par django-reversion, de la plus récente à la plus ancienne.
+    """
+    history_entries = defaultdict(list)
+    versions = (
+        Version.objects.get_for_model(model)
+        .filter(object_id__in=[str(obj.pk) for obj in objects])
+        .select_related("revision__user")
+        .order_by("-revision__date_created")
+    )
+    for version in versions:
+        revision = version.revision
+        history_entries[int(version.object_id)].append(
+            {
+                "user_id": revision.user_id,
+                "user_email": revision.user.email if revision.user else None,
+                "modification_date": revision.date_created,
+            }
+        )
+    return history_entries
+
+
 class ADSManagerAdminUpdatesView(ADSManagerAdministratorMixin, TemplateView):
     template_name = "pages/ads_register/ads_manager_admin_updates.html"
 
     def get_updates(self):
-        query = """
-            SELECT
-                ads.id,
-                ads.last_update,
-                ads.number,
-                adsmanager.id AS ads_manager_id,
-                CASE
-                    WHEN COUNT(revision.id) = 0 THEN NULL
-                    ELSE COALESCE(JSON_AGG(JSON_BUILD_OBJECT(
-                        'user_id', revision.user_id,
-                        'user_email', "user".email,
-                        'modification_date', revision.date_created
-                    ) ORDER BY revision.date_created DESC), '[]'::json)
-                END as updates,
-                %(extra_fields)s
-            FROM app_ads AS ads
-            LEFT JOIN app_adsmanager AS adsmanager
-                ON adsmanager.id = ads.ads_manager_id
-            LEFT JOIN app_adsmanageradministrator AS adsmanageradministrator
-                ON adsmanager.administrator_id = adsmanageradministrator.id
-            LEFT JOIN reversion_version AS version
-                ON (version.serialized_data::json -> 0 ->> 'model') = 'app.ads'
-                AND (version.serialized_data::json -> 0 ->> 'pk')::bigint = ads.id
-            LEFT JOIN reversion_revision AS revision
-                ON version.revision_id = revision.id
-            LEFT JOIN users_user AS "user"
-                ON "user".id = revision.user_id
-            WHERE
-                adsmanageradministrator.id = %%s
-            GROUP BY ads.id, adsmanager.id
-            ORDER BY ads.last_update DESC
-            LIMIT 100
-        """ % {
-            # The constructor of ADS retrieves the fields specified  in
-            # SMART_VALIDATION_WATCHED_FIELDS. If we didn't explicitly select
-            # them, the ORM would have to perform a lazy load for each object to
-            # read them.
-            "extra_fields": ", ".join(
-                ['"%s"' % key for key in ADS.SMART_VALIDATION_WATCHED_FIELDS.keys()]
-            )
-        }
         ads_updated = list(
-            ADS.objects.raw(
-                query,
-                (self.ads_manager_administrator.id,),
+            ADS.objects.filter(
+                ads_manager__administrator=self.ads_manager_administrator
             )
+            .select_related("ads_manager__content_type")
+            .prefetch_related("ads_manager__content_object")
+            .order_by("-last_update")[:100]
         )
-
-        ads_managers = {
-            obj.id: obj
-            for obj in ADSManager.objects.filter(
-                id__in=[row.ads_manager_id for row in ads_updated]
-            ).prefetch_related("content_type", "content_object")
-        }
+        history_entries = get_history_entries(ADS, ads_updated)
 
         return [
             {
-                "ads": row,
-                "ads_manager": ads_managers[row.ads_manager_id],
-                "history_entries": row.updates,
+                "ads": ads,
+                "ads_manager": ads.ads_manager,
+                "history_entries": history_entries[ads.id],
             }
-            for row in ads_updated
+            for ads in ads_updated
+        ]
+
+    def get_context_data(self, *args, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["updates"] = self.get_updates()
+        return ctx
+
+
+class ADSManagerAdminListeAttenteUpdatesView(
+    ADSManagerAdministratorMixin, TemplateView
+):
+    template_name = "pages/ads_register/ads_manager_admin_updates_liste_attente.html"
+
+    def get_updates(self):
+        # with_deleted : les inscriptions archivées font partie des modifications
+        # à afficher.
+        inscriptions = list(
+            InscriptionListeAttente.with_deleted.filter(
+                ads_manager__administrator=self.ads_manager_administrator
+            )
+            .select_related("ads_manager__content_type")
+            .prefetch_related("ads_manager__content_object")
+            .order_by("-derniere_maj")[:100]
+        )
+        history_entries = get_history_entries(InscriptionListeAttente, inscriptions)
+
+        return [
+            {
+                "inscription": inscription,
+                "ads_manager": inscription.ads_manager,
+                "history_entries": history_entries[inscription.id],
+            }
+            for inscription in inscriptions
         ]
 
     def get_context_data(self, *args, **kwargs):
