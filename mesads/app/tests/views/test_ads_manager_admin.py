@@ -12,6 +12,7 @@ from mesads.app.models import (
     ADSManager,
     ADSManagerRequest,
     DemandeGestionPrefecture,
+    EntreeRegistreTransaction,
     InscriptionListeAttente,
 )
 from mesads.unittest import ClientTestCase
@@ -284,6 +285,68 @@ class TestADSManagerAdminListeAttenteUpdatesView(ClientTestCase):
         self.assertEqual(len(resp.context["updates"]), 1)
         self.assertIsNotNone(resp.context["updates"][0]["inscription"].deleted_at)
         self.assertEqual(len(resp.context["updates"][0]["history_entries"]), 2)
+        self.assertContains(resp, "Archivée")
+
+
+class TestADSManagerAdminRegistreTransactionsUpdatesView(ClientTestCase):
+    def get_url(self):
+        return reverse(
+            "app.ads-manager-admin.updates_registre_transactions",
+            kwargs={"prefecture_id": self.ads_manager_administrator_35.prefecture.id},
+        )
+
+    def test_permissions(self):
+        resp = self.ads_manager_city35_client.get(self.get_url())
+        self.assertNotEqual(resp.status_code, HTTPStatus.OK)
+
+    def test_updates(self):
+        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        self.assertEqual(resp.status_code, HTTPStatus.OK)
+        self.assertEqual(resp.context["updates"], [])
+
+        ads = ADS.objects.create(
+            number="12346", ads_manager=self.ads_manager_city35, ads_in_use=True
+        )
+        entree = EntreeRegistreTransaction.objects.create(
+            ads=ads, statut=EntreeRegistreTransaction.ENREGISTREE
+        )
+        # Entrée d'une autre préfecture : ne doit pas apparaître
+        other_ads = ADS.objects.create(
+            number="1",
+            ads_manager=ADSManager.objects.exclude(
+                administrator=self.ads_manager_administrator_35
+            ).first(),
+            ads_in_use=True,
+        )
+        EntreeRegistreTransaction.objects.create(ads=other_ads)
+
+        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        self.assertEqual(len(resp.context["updates"]), 1)
+        self.assertEqual(resp.context["updates"][0]["entree"], entree)
+        self.assertEqual(
+            resp.context["updates"][0]["ads_manager"], self.ads_manager_city35
+        )
+        self.assertEqual(resp.context["updates"][0]["history_entries"], [])
+
+        # Archivage via la vue : l'entrée reste affichée, avec son auteur
+        resp = self.ads_manager_city35_client.post(
+            reverse(
+                "app.transaction-archivage",
+                kwargs={
+                    "manager_id": self.ads_manager_city35.id,
+                    "entree_id": entree.id,
+                },
+            )
+        )
+        self.assertEqual(resp.status_code, HTTPStatus.FOUND)
+
+        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        self.assertEqual(len(resp.context["updates"]), 1)
+        history_entries = resp.context["updates"][0]["history_entries"]
+        self.assertEqual(len(history_entries), 1)
+        self.assertEqual(
+            history_entries[0]["user_email"], self.ads_manager_city35_user.email
+        )
         self.assertContains(resp, "Archivée")
 
 

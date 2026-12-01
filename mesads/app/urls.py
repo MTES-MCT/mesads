@@ -53,6 +53,13 @@ url_prefectures = [
         name="app.ads-manager-admin.updates_liste_attente",
     ),
     path(
+        "espace-prefecture/<int:prefecture_id>/changements/registre-transactions",
+        profil_required(is_staff, is_administrator)(
+            views.ADSManagerAdminRegistreTransactionsUpdatesView.as_view()
+        ),
+        name="app.ads-manager-admin.updates_registre_transactions",
+    ),
+    path(
         "registre_ads/prefectures/<int:prefecture_id>/export",
         profil_required(is_staff, is_administrator)(
             views.PrefectureExportView.as_view()
@@ -248,6 +255,13 @@ url_gestionnaire = [
             views.TransactionEditView.as_view()
         ),
         name="app.transaction-edition",
+    ),
+    path(
+        "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/historique",
+        profil_required(is_staff, is_administrator, is_manager)(
+            views.TransactionHistoriqueView.as_view()
+        ),
+        name="app.transaction-historique",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/archivage",

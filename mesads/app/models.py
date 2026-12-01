@@ -1601,6 +1601,15 @@ class EntreeRegistreTransaction(CharFieldsStripperMixin, SoftDeleteMixin):
         auto_now_add=True, null=False, verbose_name="Date de création de l'entrée"
     )
 
+    derniere_maj = models.DateTimeField(
+        auto_now=True,
+        verbose_name="Date de la dernière mise à jour de l'entrée",
+        help_text=(
+            "Cette date est mise à jour automatiquement à chaque fois "
+            "que l'entrée du registre est modifiée."
+        ),
+    )
+
     ads = models.ForeignKey(
         ADS,
         on_delete=models.RESTRICT,

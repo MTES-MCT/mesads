@@ -1,0 +1,45 @@
+{% extends "base_container.html" %}
+
+{% block breadcrumb %}
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link"
+      href="{% url 'app.ads-manager.administrations' %}">
+      Vos administrations en gestion
+    </a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link"
+      href="{% url 'app.ads-manager.detail' manager_id=ads_manager.id %}">
+      {{ ads_manager.content_object.display_text|capfirst }}
+    </a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link"
+      href="{% url 'app.transaction-liste' manager_id=ads_manager.id %}">
+      Registre des transactions
+    </a>
+  </li>
+  {% if not entree.deleted_at %}
+    <li>
+      <a class="fr-breadcrumb__link"
+        href="{% url 'app.transaction-edition' manager_id=ads_manager.id entree_id=entree.id %}">
+        Entrée {{ entree.id }}
+      </a>
+    </li>
+  {% endif %}
+  <li>
+    <a class="fr-breadcrumb__link" aria-current="page">Historique des modifications</a>
+  </li>
+{% endblock %}
+
+{% block body-content %}
+  <p class="fr-text--lead">
+    Transaction de l'ADS {{ entree.ads.number }}
+    {% if entree.date_transaction %}du {{ entree.date_transaction|date:"d/m/Y" }}{% endif %}
+    {% if entree.deleted_at %}<span class="fr-badge fr-badge--sm">Archivée</span>{% endif %}
+  </p>
+  {% include "history.html" with empty_template="pages/ads_register/registre_transactions/transaction_historique_empty.html" %}
+{% endblock body-content %}

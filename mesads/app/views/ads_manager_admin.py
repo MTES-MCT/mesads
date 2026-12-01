@@ -41,6 +41,7 @@ from ..models import (
     ADSManagerRequest,
     ADSUpdateLog,
     DemandeGestionPrefecture,
+    EntreeRegistreTransaction,
     InscriptionListeAttente,
 )
 from ..services.export import (
@@ -561,66 +562,104 @@ def get_history_entries(model, objects):
     return history_entries
 
 
-class ADSManagerAdminUpdatesView(ADSManagerAdministratorMixin, TemplateView):
-    template_name = "pages/ads_register/ads_manager_admin_updates.html"
+class BaseAdminUpdatesView(ADSManagerAdministratorMixin, TemplateView):
+    """Liste les 100 derniers objets modifiés de la préfecture, avec pour chacun
+    l'historique de ses modifications enregistré par django-reversion.
+
+    Les sous-classes définissent `model`, `object_name` (clé de l'objet dans
+    chaque élément de `updates`) et implémentent `get_queryset()` et
+    `get_ads_manager()`.
+    """
+
+    model = None
+    object_name = None
+    limit = 100
+
+    def get_queryset(self):
+        raise NotImplementedError
+
+    def get_ads_manager(self, obj):
+        raise NotImplementedError
 
     def get_updates(self):
-        ads_updated = list(
+        objects = list(self.get_queryset()[: self.limit])
+        history_entries = get_history_entries(self.model, objects)
+        return [
+            {
+                self.object_name: obj,
+                "ads_manager": self.get_ads_manager(obj),
+                "history_entries": history_entries[obj.pk],
+            }
+            for obj in objects
+        ]
+
+    def get_context_data(self, *args, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["updates"] = self.get_updates()
+        return ctx
+
+
+class ADSManagerAdminUpdatesView(BaseAdminUpdatesView):
+    template_name = "pages/ads_register/ads_manager_admin_updates.html"
+    model = ADS
+    object_name = "ads"
+
+    def get_queryset(self):
+        return (
             ADS.objects.filter(
                 ads_manager__administrator=self.ads_manager_administrator
             )
             .select_related("ads_manager__content_type")
             .prefetch_related("ads_manager__content_object")
-            .order_by("-last_update")[:100]
+            .order_by("-last_update")
         )
-        history_entries = get_history_entries(ADS, ads_updated)
 
-        return [
-            {
-                "ads": ads,
-                "ads_manager": ads.ads_manager,
-                "history_entries": history_entries[ads.id],
-            }
-            for ads in ads_updated
-        ]
-
-    def get_context_data(self, *args, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx["updates"] = self.get_updates()
-        return ctx
+    def get_ads_manager(self, obj):
+        return obj.ads_manager
 
 
-class ADSManagerAdminListeAttenteUpdatesView(
-    ADSManagerAdministratorMixin, TemplateView
-):
+class ADSManagerAdminListeAttenteUpdatesView(BaseAdminUpdatesView):
     template_name = "pages/ads_register/ads_manager_admin_updates_liste_attente.html"
+    model = InscriptionListeAttente
+    object_name = "inscription"
 
-    def get_updates(self):
+    def get_queryset(self):
         # with_deleted : les inscriptions archivées font partie des modifications
         # à afficher.
-        inscriptions = list(
+        return (
             InscriptionListeAttente.with_deleted.filter(
                 ads_manager__administrator=self.ads_manager_administrator
             )
             .select_related("ads_manager__content_type")
             .prefetch_related("ads_manager__content_object")
-            .order_by("-derniere_maj")[:100]
+            .order_by("-derniere_maj")
         )
-        history_entries = get_history_entries(InscriptionListeAttente, inscriptions)
 
-        return [
-            {
-                "inscription": inscription,
-                "ads_manager": inscription.ads_manager,
-                "history_entries": history_entries[inscription.id],
-            }
-            for inscription in inscriptions
-        ]
+    def get_ads_manager(self, obj):
+        return obj.ads_manager
 
-    def get_context_data(self, *args, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx["updates"] = self.get_updates()
-        return ctx
+
+class ADSManagerAdminRegistreTransactionsUpdatesView(BaseAdminUpdatesView):
+    template_name = (
+        "pages/ads_register/ads_manager_admin_updates_registre_transactions.html"
+    )
+    model = EntreeRegistreTransaction
+    object_name = "entree"
+
+    def get_queryset(self):
+        # with_deleted : les entrées archivées font partie des modifications
+        # à afficher.
+        return (
+            EntreeRegistreTransaction.with_deleted.filter(
+                ads__ads_manager__administrator=self.ads_manager_administrator
+            )
+            .select_related("ads__ads_manager__content_type")
+            .prefetch_related("ads__ads_manager__content_object")
+            .order_by("-derniere_maj")
+        )
+
+    def get_ads_manager(self, obj):
+        return obj.ads.ads_manager
 
 
 class DemandeGestionPrefectureView(CreateView):

@@ -422,6 +422,18 @@ class PlanSiteView(TemplateView):
                                     },
                                 ),
                             },
+                            {
+                                "nom_url": (
+                                    "Modifications des registres des transactions "
+                                    "de votre Préfecture"
+                                ),
+                                "url": reverse(
+                                    "app.ads-manager-admin.updates_registre_transactions",
+                                    kwargs={
+                                        "prefecture_id": administrator.prefecture.id
+                                    },
+                                ),
+                            },
                         ],
                     }
                 ]
