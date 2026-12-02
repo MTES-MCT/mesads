@@ -27,6 +27,8 @@ from django.views.generic import TemplateView, View
 from django.views.generic.edit import ProcessFormView
 from django.views.generic.list import ListView
 
+from mesads.common.context_mixins import ADSManagerMixin
+
 from ..forms import (
     ADSManagerDecreeForm,
     ADSManagerEditForm,
@@ -120,7 +122,7 @@ class AdministrationsEnGestionView(TemplateView):
         return context
 
 
-class ADSManagerView(ListView, ProcessFormView):
+class ADSManagerView(ADSManagerMixin, ListView, ProcessFormView):
     template_name = "pages/ads_register/ads_manager.html"
     model = ADS
     paginate_by = 50
@@ -131,6 +133,10 @@ class ADSManagerView(ListView, ProcessFormView):
 
     def get(self, request, *args, **kwargs):
         return ListView.get(self, request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        self.require_manager()
+        return super().post(request, *args, **kwargs)
 
     def get_ads_manager(self):
         return ADSManager.objects.prefetch_related("adsmanagerdecree_set").get(
@@ -275,12 +281,12 @@ class ADSManagerView(ListView, ProcessFormView):
         return context
 
 
-class ADSManagerArreteView(TemplateView):
+class ADSManagerArreteView(ADSManagerMixin, TemplateView):
     template_name = "pages/ads_register/ads_manager_arretes.html"
 
     def post(self, request, *args, **kwargs):
-        manager_id = kwargs["manager_id"]
-        ads_manager = get_object_or_404(ADSManager, id=manager_id)
+        self.require_manager()
+        ads_manager = self.ads_manager
         form = ADSManagerDecreeForm(data=request.POST, files=request.FILES)
         if form.is_valid():
             ADSManagerDecree.objects.create(
@@ -301,8 +307,7 @@ class ADSManagerArreteView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        manager_id = kwargs["manager_id"]
-        ads_manager = get_object_or_404(ADSManager, id=manager_id)
+        ads_manager = self.ads_manager
         arretes = ADSManagerDecree.objects.filter(ads_manager=ads_manager).order_by(
             "-date_arrete", "-id"
         )
