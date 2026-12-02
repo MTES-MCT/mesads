@@ -16,6 +16,8 @@ from .ads_manager import (  # noqa: F401
 )
 from .ads_manager_admin import (  # noqa: F401
     ADSManagerAdministratorListeGestionnaires,
+    ADSManagerAdminListeAttenteUpdatesView,
+    ADSManagerAdminRegistreTransactionsUpdatesView,
     ADSManagerAdminRequestsView,
     ADSManagerAdminUpdatesView,
     ADSManagerExportView,
@@ -44,6 +46,7 @@ from .liste_attente import (  # noqa: F401
     DemandeArchiveesView,
     ExportCSVInscriptionListeAttenteView,
     ExportPDFListePubliqueView,
+    InscriptionListeAttenteHistoryView,
     InscriptionTraitementListeAttenteView,
     ListeAttentePublique,
     ListeAttenteView,
@@ -77,6 +80,7 @@ from .registre_transactions import (  # noqa: F401
     TransactionDocumentsFormView,
     TransactionEditView,
     TransactionEnregistrementFormView,
+    TransactionHistoriqueView,
     TransactionListView,
     TransactionSelectionADSFormView,
 )

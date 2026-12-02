@@ -46,6 +46,20 @@ url_prefectures = [
         # A GARDER
     ),
     path(
+        "espace-prefecture/<int:prefecture_id>/changements/liste-attente",
+        profil_required(is_staff, is_administrator)(
+            views.ADSManagerAdminListeAttenteUpdatesView.as_view()
+        ),
+        name="app.ads-manager-admin.updates_liste_attente",
+    ),
+    path(
+        "espace-prefecture/<int:prefecture_id>/changements/registre-transactions",
+        profil_required(is_staff, is_administrator)(
+            views.ADSManagerAdminRegistreTransactionsUpdatesView.as_view()
+        ),
+        name="app.ads-manager-admin.updates_registre_transactions",
+    ),
+    path(
         "registre_ads/prefectures/<int:prefecture_id>/export",
         profil_required(is_staff, is_administrator)(
             views.PrefectureExportView.as_view()
@@ -243,6 +257,13 @@ url_gestionnaire = [
         name="app.transaction-edition",
     ),
     path(
+        "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/historique",
+        profil_required(is_staff, is_administrator, is_manager)(
+            views.TransactionHistoriqueView.as_view()
+        ),
+        name="app.transaction-historique",
+    ),
+    path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/archivage",
         profil_required(is_staff, is_administrator, is_manager)(
             views.ArchivageTransactionDeleteView.as_view()
@@ -328,6 +349,13 @@ url_liste_attente = [
             views.ModificationInscriptionListeAttenteView.as_view()
         ),
         name="app.liste_attente_inscription_update",
+    ),
+    path(
+        "liste_attente/<int:manager_id>/<int:inscription_id>/historique/",
+        profil_required(is_staff, is_administrator, is_manager)(
+            views.InscriptionListeAttenteHistoryView.as_view()
+        ),
+        name="app.liste_attente_inscription_historique",
     ),
     path(
         "liste_attente/<int:manager_id>/archivage/<int:inscription_id>/",

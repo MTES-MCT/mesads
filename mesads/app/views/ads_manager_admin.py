@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import date, timedelta
 
 from dateutil.relativedelta import relativedelta
@@ -26,6 +27,7 @@ from django.urls import reverse
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
 from django.views.generic import CreateView, ListView, TemplateView, View
+from reversion.models import Version
 
 from mesads.app.forms import DemandeGestionPrefectureForm
 from mesads.common.mail import envoi_email
@@ -39,6 +41,8 @@ from ..models import (
     ADSManagerRequest,
     ADSUpdateLog,
     DemandeGestionPrefecture,
+    EntreeRegistreTransaction,
+    InscriptionListeAttente,
 )
 from ..services.export import (
     get_ads_data_for_excel_export,
@@ -509,78 +513,127 @@ class PrefectureExportView(ADSManagerAdministratorMixin, ExcelExporter, View):
         )
 
 
-class ADSManagerAdminUpdatesView(ADSManagerAdministratorMixin, TemplateView):
-    template_name = "pages/ads_register/ads_manager_admin_updates.html"
+def get_history_entries(model, objects):
+    """Retourne, pour chaque objet, la liste de ses modifications enregistrées
+    par django-reversion, de la plus récente à la plus ancienne.
+    """
+    history_entries = defaultdict(list)
+    versions = (
+        Version.objects.get_for_model(model)
+        .filter(object_id__in=[str(obj.pk) for obj in objects])
+        .select_related("revision__user")
+        .order_by("-revision__date_created")
+    )
+    for version in versions:
+        revision = version.revision
+        history_entries[int(version.object_id)].append(
+            {
+                "user_id": revision.user_id,
+                "user_email": revision.user.email if revision.user else None,
+                "modification_date": revision.date_created,
+            }
+        )
+    return history_entries
+
+
+class BaseAdminUpdatesView(ADSManagerAdministratorMixin, TemplateView):
+    """Liste les 100 derniers objets modifiés de la préfecture, avec pour chacun
+    l'historique de ses modifications enregistré par django-reversion.
+
+    Les sous-classes définissent `model`, `object_name` (clé de l'objet dans
+    chaque élément de `updates`) et implémentent `get_queryset()` et
+    `get_ads_manager()`.
+    """
+
+    model = None
+    object_name = None
+    limit = 100
+
+    def get_queryset(self):
+        raise NotImplementedError
+
+    def get_ads_manager(self, obj):
+        raise NotImplementedError
 
     def get_updates(self):
-        query = """
-            SELECT
-                ads.id,
-                ads.last_update,
-                ads.number,
-                adsmanager.id AS ads_manager_id,
-                CASE
-                    WHEN COUNT(revision.id) = 0 THEN NULL
-                    ELSE COALESCE(JSON_AGG(JSON_BUILD_OBJECT(
-                        'user_id', revision.user_id,
-                        'user_email', "user".email,
-                        'modification_date', revision.date_created
-                    ) ORDER BY revision.date_created DESC), '[]'::json)
-                END as updates,
-                %(extra_fields)s
-            FROM app_ads AS ads
-            LEFT JOIN app_adsmanager AS adsmanager
-                ON adsmanager.id = ads.ads_manager_id
-            LEFT JOIN app_adsmanageradministrator AS adsmanageradministrator
-                ON adsmanager.administrator_id = adsmanageradministrator.id
-            LEFT JOIN reversion_version AS version
-                ON (version.serialized_data::json -> 0 ->> 'model') = 'app.ads'
-                AND (version.serialized_data::json -> 0 ->> 'pk')::bigint = ads.id
-            LEFT JOIN reversion_revision AS revision
-                ON version.revision_id = revision.id
-            LEFT JOIN users_user AS "user"
-                ON "user".id = revision.user_id
-            WHERE
-                adsmanageradministrator.id = %%s
-            GROUP BY ads.id, adsmanager.id
-            ORDER BY ads.last_update DESC
-            LIMIT 100
-        """ % {
-            # The constructor of ADS retrieves the fields specified  in
-            # SMART_VALIDATION_WATCHED_FIELDS. If we didn't explicitly select
-            # them, the ORM would have to perform a lazy load for each object to
-            # read them.
-            "extra_fields": ", ".join(
-                ['"%s"' % key for key in ADS.SMART_VALIDATION_WATCHED_FIELDS.keys()]
-            )
-        }
-        ads_updated = list(
-            ADS.objects.raw(
-                query,
-                (self.ads_manager_administrator.id,),
-            )
-        )
-
-        ads_managers = {
-            obj.id: obj
-            for obj in ADSManager.objects.filter(
-                id__in=[row.ads_manager_id for row in ads_updated]
-            ).prefetch_related("content_type", "content_object")
-        }
-
+        objects = list(self.get_queryset()[: self.limit])
+        history_entries = get_history_entries(self.model, objects)
         return [
             {
-                "ads": row,
-                "ads_manager": ads_managers[row.ads_manager_id],
-                "history_entries": row.updates,
+                self.object_name: obj,
+                "ads_manager": self.get_ads_manager(obj),
+                "history_entries": history_entries[obj.pk],
             }
-            for row in ads_updated
+            for obj in objects
         ]
 
     def get_context_data(self, *args, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["updates"] = self.get_updates()
         return ctx
+
+
+class ADSManagerAdminUpdatesView(BaseAdminUpdatesView):
+    template_name = "pages/ads_register/ads_manager_admin_updates.html"
+    model = ADS
+    object_name = "ads"
+
+    def get_queryset(self):
+        return (
+            ADS.objects.filter(
+                ads_manager__administrator=self.ads_manager_administrator
+            )
+            .select_related("ads_manager__content_type")
+            .prefetch_related("ads_manager__content_object")
+            .order_by("-last_update")
+        )
+
+    def get_ads_manager(self, obj):
+        return obj.ads_manager
+
+
+class ADSManagerAdminListeAttenteUpdatesView(BaseAdminUpdatesView):
+    template_name = "pages/ads_register/ads_manager_admin_updates_liste_attente.html"
+    model = InscriptionListeAttente
+    object_name = "inscription"
+
+    def get_queryset(self):
+        # with_deleted : les inscriptions archivées font partie des modifications
+        # à afficher.
+        return (
+            InscriptionListeAttente.with_deleted.filter(
+                ads_manager__administrator=self.ads_manager_administrator
+            )
+            .select_related("ads_manager__content_type")
+            .prefetch_related("ads_manager__content_object")
+            .order_by("-derniere_maj")
+        )
+
+    def get_ads_manager(self, obj):
+        return obj.ads_manager
+
+
+class ADSManagerAdminRegistreTransactionsUpdatesView(BaseAdminUpdatesView):
+    template_name = (
+        "pages/ads_register/ads_manager_admin_updates_registre_transactions.html"
+    )
+    model = EntreeRegistreTransaction
+    object_name = "entree"
+
+    def get_queryset(self):
+        # with_deleted : les entrées archivées font partie des modifications
+        # à afficher.
+        return (
+            EntreeRegistreTransaction.with_deleted.filter(
+                ads__ads_manager__administrator=self.ads_manager_administrator
+            )
+            .select_related("ads__ads_manager__content_type")
+            .prefetch_related("ads__ads_manager__content_object")
+            .order_by("-derniere_maj")
+        )
+
+    def get_ads_manager(self, obj):
+        return obj.ads.ads_manager
 
 
 class DemandeGestionPrefectureView(CreateView):

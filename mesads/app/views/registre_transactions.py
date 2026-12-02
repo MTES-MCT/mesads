@@ -16,6 +16,7 @@ from django.views.generic import (
     View,
 )
 from docxtpl import DocxTemplate
+from reversion.views import RevisionMixin
 
 from mesads.common.context_mixins import ADSManagerMixin
 
@@ -27,9 +28,10 @@ from ..forms import (
     TransactionUpdateForm,
 )
 from ..models import ADSManager, EntreeRegistreTransaction
+from ..reversion_diff import ModelHistory
 
 
-class TransactionSelectionADSFormView(ADSManagerMixin, CreateView):
+class TransactionSelectionADSFormView(ADSManagerMixin, RevisionMixin, CreateView):
     form_class = TransactionADSForm
     model = EntreeRegistreTransaction
     template_name = (
@@ -59,7 +61,7 @@ class TransactionSelectionADSFormView(ADSManagerMixin, CreateView):
         return kwargs
 
 
-class TransactionDocumentsFormView(ADSManagerMixin, UpdateView):
+class TransactionDocumentsFormView(ADSManagerMixin, RevisionMixin, UpdateView):
     model = EntreeRegistreTransaction
     form_class = TransactionDocumentsForm
     pk_url_kwarg = "entree_id"
@@ -121,7 +123,7 @@ class TransactionDocumentsFormView(ADSManagerMixin, UpdateView):
         )
 
 
-class TransactionEnregistrementFormView(ADSManagerMixin, UpdateView):
+class TransactionEnregistrementFormView(ADSManagerMixin, RevisionMixin, UpdateView):
     model = EntreeRegistreTransaction
     form_class = TransactionEnregistrementForm
     pk_url_kwarg = "entree_id"
@@ -209,7 +211,7 @@ class TransactionListView(ADSManagerMixin, ListView):
         return queryset
 
 
-class ArchivageTransactionDeleteView(ADSManagerMixin, DeleteView):
+class ArchivageTransactionDeleteView(ADSManagerMixin, RevisionMixin, DeleteView):
     template_name = (
         "pages/ads_register/registre_transactions/transaction_archivage.html"
     )
@@ -251,7 +253,7 @@ class ArchiveTransactionListView(ADSManagerMixin, ListView):
         )
 
 
-class RestaurationTransactionView(ADSManagerMixin, View):
+class RestaurationTransactionView(ADSManagerMixin, RevisionMixin, View):
     def post(self, request, *args, **kwargs):
         entree = get_object_or_404(
             EntreeRegistreTransaction.with_deleted,
@@ -272,7 +274,7 @@ class RestaurationTransactionView(ADSManagerMixin, View):
         )
 
 
-class TransactionEditView(ADSManagerMixin, UpdateView):
+class TransactionEditView(ADSManagerMixin, RevisionMixin, UpdateView):
     model = EntreeRegistreTransaction
     form_class = TransactionUpdateForm
     pk_url_kwarg = "entree_id"
@@ -301,7 +303,33 @@ class TransactionEditView(ADSManagerMixin, UpdateView):
         )
 
 
-class TransactionCreateView(ADSManagerMixin, CreateView):
+class TransactionHistoriqueView(ADSManagerMixin, DetailView):
+    model = EntreeRegistreTransaction
+    pk_url_kwarg = "entree_id"
+    context_object_name = "entree"
+    template_name = (
+        "pages/ads_register/registre_transactions/transaction_historique.html"
+    )
+
+    def get_queryset(self):
+        # with_deleted : l'historique d'une entrée archivée reste consultable.
+        return EntreeRegistreTransaction.with_deleted.filter(
+            ads__ads_manager=self.ads_manager
+        ).select_related("ads")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["history"] = ModelHistory(
+            self.object,
+            ignore_fields=[
+                EntreeRegistreTransaction._meta.get_field("creation_date"),
+                EntreeRegistreTransaction._meta.get_field("derniere_maj"),
+            ],
+        )
+        return context
+
+
+class TransactionCreateView(ADSManagerMixin, RevisionMixin, CreateView):
     model = EntreeRegistreTransaction
     form_class = TransactionUpdateForm
     template_name = "pages/ads_register/registre_transactions/transaction_creation.html"

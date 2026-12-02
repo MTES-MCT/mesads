@@ -50,12 +50,28 @@
                   Consulter les dernières modifications
                 </h2>
                 <div class="fr-card__end">
-                  <span>
+                  <span class="mb-2">
                     <a
                       href="{% url 'app.ads-manager-admin.updates' prefecture_id=ads_manager_administrator.prefecture.id %}"
                       class="fr-link fr-icon-arrow-right-line fr-link--icon-right"
                     >
                       Ouvrir les dernières modifications
+                    </a>
+                  </span>
+                  <span class="mb-2">
+                    <a
+                      href="{% url 'app.ads-manager-admin.updates_liste_attente' prefecture_id=ads_manager_administrator.prefecture.id %}"
+                      class="fr-link fr-icon-arrow-right-line fr-link--icon-right"
+                    >
+                      Ouvrir les dernières modifications des listes d'attente
+                    </a>
+                  </span>
+                  <span>
+                    <a
+                      href="{% url 'app.ads-manager-admin.updates_registre_transactions' prefecture_id=ads_manager_administrator.prefecture.id %}"
+                      class="fr-link fr-icon-arrow-right-line fr-link--icon-right"
+                    >
+                      Ouvrir les dernières modifications des registres des transactions
                     </a>
                   </span>
                 </div>

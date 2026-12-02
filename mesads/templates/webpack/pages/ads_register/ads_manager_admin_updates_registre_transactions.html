@@ -1,0 +1,90 @@
+{% extends "base_container.html" %}
+
+{% block breadcrumb %}
+  <li>
+    <a class="fr-breadcrumb__link"
+      href="{% url 'app.homepage' %}">
+      Accueil - {{ ads_manager_administrator.prefecture.display_text|capfirst }}
+    </a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link"
+      href="{% url 'app.ads-manager-admin.gestionnaires' prefecture_id=ads_manager_administrator.prefecture.id %}">
+      Administrations de votre préfecture
+    </a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" aria-current="page">Modifications apportées aux registres des transactions de la préfecture</a>
+  </li>
+{% endblock %}
+
+
+{% block body-content %}
+  <h1>Dernières modifications des registres des transactions</h1>
+  <p class="fr-text--lead">
+    Ce tableau présente les entrées des registres des transactions qui ont été modifiées par les gestionnaires de la préfecture. Seules les 100 dernières modifications sont affichées.
+    Cliquez sur une date pour consulter l'historique des modifications de l'entrée.
+  </p>
+  <p>
+    <i>Si vous avez besoin d'afficher plus de 100 entrées dans ce tableau, contactez notre équipe et nous augmenterons la limite.</i>
+  </p>
+  <div class="fr-grid-row">
+    <div class="fr-table fr-table--md">
+      <div class="fr-table__wrapper">
+        <div class="fr-table__container">
+          <div class="fr-table__content">
+            <table>
+              <thead>
+                <th>Dernière mise à jour</th>
+                <th>Gestionnaire ADS</th>
+                <th>ADS</th>
+                <th>Transaction</th>
+                <th>Statut</th>
+                <th>Par…</th>
+              </thead>
+              <tbody>
+                {% for update in updates %}
+                  <tr>
+                    <td>
+                      <a href="{% url 'app.transaction-historique' manager_id=update.ads_manager.id entree_id=update.entree.id %}">
+                        {{ update.entree.derniere_maj|date:"d/m/Y H:i:s" }}
+                      </a>
+                    </td>
+                    <td>{{ update.ads_manager.content_object.display_text|capfirst }}</td>
+                    <td>{{ update.entree.ads.number }}</td>
+                    <td>
+                      {% if update.entree.ancien_exploitant or update.entree.nouvel_exploitant %}
+                        {{ update.entree.ancien_exploitant|default:"?" }} → {{ update.entree.nouvel_exploitant|default:"?" }}
+                      {% endif %}
+                      {% if update.entree.date_transaction %}
+                        <br><small>le {{ update.entree.date_transaction|date:"d/m/Y" }}</small>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if update.entree.deleted_at %}
+                        Archivée
+                      {% else %}
+                        {{ update.entree.get_statut_display }}
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if update.history_entries|length %}
+                        {{ update.history_entries.0.user_email }}
+                      {% else %}
+                        <em>Non renseigné</em>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% empty %}
+                  <tr>
+                    <td colspan="6"><em>Aucune modification pour le moment.</em></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock body-content %}

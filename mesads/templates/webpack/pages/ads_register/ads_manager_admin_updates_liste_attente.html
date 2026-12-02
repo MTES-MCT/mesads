@@ -1,0 +1,83 @@
+{% extends "base_container.html" %}
+
+{% block breadcrumb %}
+  <li>
+    <a class="fr-breadcrumb__link"
+      href="{% url 'app.homepage' %}">
+      Accueil - {{ ads_manager_administrator.prefecture.display_text|capfirst }}
+    </a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link"
+      href="{% url 'app.ads-manager-admin.gestionnaires' prefecture_id=ads_manager_administrator.prefecture.id %}">
+      Administrations de votre préfecture
+    </a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" aria-current="page">Modifications apportées aux listes d'attente de la préfecture</a>
+  </li>
+{% endblock %}
+
+
+{% block body-content %}
+  <h1>Dernières modifications des listes d'attente</h1>
+  <p class="fr-text--lead">
+    Ce tableau présente les inscriptions aux listes d'attente qui ont été modifiées par les gestionnaires de la préfecture. Seules les 100 dernières modifications sont affichées.
+    Cliquez sur une date pour consulter l'historique des modifications de l'inscription.
+  </p>
+  <p>
+    <i>Si vous avez besoin d'afficher plus de 100 entrées dans ce tableau, contactez notre équipe et nous augmenterons la limite.</i>
+  </p>
+  <div class="fr-grid-row">
+    <div class="fr-table fr-table--md">
+      <div class="fr-table__wrapper">
+        <div class="fr-table__container">
+          <div class="fr-table__content">
+            <table>
+              <thead>
+                <th>Dernière mise à jour</th>
+                <th>Gestionnaire ADS</th>
+                <th>Inscription</th>
+                <th>Statut</th>
+                <th>Par…</th>
+              </thead>
+              <tbody>
+                {% for update in updates %}
+                  <tr>
+                    <td>
+                      <a href="{% url 'app.liste_attente_inscription_historique' manager_id=update.ads_manager.id inscription_id=update.inscription.id %}">
+                        {{ update.inscription.derniere_maj|date:"d/m/Y H:i:s" }}
+                      </a>
+                    </td>
+                    <td>{{ update.ads_manager.content_object.display_text|capfirst }}</td>
+                    <td>
+                      {{ update.inscription.numero }} — {{ update.inscription.nom }} {{ update.inscription.prenom }}
+                    </td>
+                    <td>
+                      {% if update.inscription.deleted_at %}
+                        Archivée{% if update.inscription.motif_archivage %} ({{ update.inscription.get_motif_archivage_display }}){% endif %}
+                      {% else %}
+                        {{ update.inscription.get_status_display }}
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if update.history_entries|length %}
+                        {{ update.history_entries.0.user_email }}
+                      {% else %}
+                        <em>Non renseigné</em>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% empty %}
+                  <tr>
+                    <td colspan="5"><em>Aucune modification pour le moment.</em></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock body-content %}

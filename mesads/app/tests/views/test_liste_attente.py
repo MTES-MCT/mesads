@@ -601,6 +601,92 @@ class TestModificationInscriptionListeAttenteView(ClientTestCase):
         )
 
 
+class TestInscriptionListeAttenteHistoryView(ClientTestCase):
+    def get_url(self, inscription, ads_manager=None):
+        return reverse(
+            "app.liste_attente_inscription_historique",
+            kwargs={
+                "manager_id": (ads_manager or self.ads_manager).id,
+                "inscription_id": inscription.id,
+            },
+        )
+
+    def test_historique_vide(self):
+        inscription = InscriptionListeAttenteFactory(ads_manager=self.ads_manager)
+        response = self.client.get(self.get_url(inscription))
+        self.assertEqual(response.status_code, http.HTTPStatus.OK)
+        self.assertTemplateUsed(
+            response, "pages/ads_register/liste_attente_inscription_history.html"
+        )
+        self.assertTemplateUsed(
+            response,
+            "pages/ads_register/liste_attente_inscription_history_empty.html",
+        )
+        self.assertEqual(response.context["history"].get_revisions(), [])
+
+    def test_historique_apres_modification_et_archivage(self):
+        inscription = InscriptionListeAttenteFactory(
+            ads_manager=self.ads_manager, nom="Dupont"
+        )
+        today = datetime.date.today()
+        response = self.client.post(
+            reverse(
+                "app.liste_attente_inscription_update",
+                kwargs={
+                    "manager_id": self.ads_manager.id,
+                    "inscription_id": inscription.id,
+                },
+            ),
+            data={
+                "numero": inscription.numero,
+                "nom": "Durand",
+                "prenom": inscription.prenom,
+                "numero_licence": inscription.numero_licence,
+                "numero_telephone": "0606060606",
+                "email": inscription.email,
+                "adresse": inscription.adresse,
+                "date_depot_inscription": inscription.date_depot_inscription,
+                "date_dernier_renouvellement": today,
+            },
+        )
+        self.assertEqual(response.status_code, http.HTTPStatus.FOUND)
+
+        response = self.client.post(
+            reverse(
+                "app.liste_attente_inscription_archivage",
+                kwargs={
+                    "manager_id": self.ads_manager.id,
+                    "inscription_id": inscription.id,
+                },
+            ),
+            data={
+                "nom": "Durand",
+                "prenom": inscription.prenom,
+                "numero_licence": inscription.numero_licence,
+                "motif_archivage": InscriptionListeAttente.DEMANDE_CANDIDAT,
+                "commentaire": "",
+            },
+        )
+        self.assertEqual(response.status_code, http.HTTPStatus.FOUND)
+
+        # L'historique d'une inscription archivée reste consultable
+        response = self.client.get(self.get_url(inscription))
+        self.assertEqual(response.status_code, http.HTTPStatus.OK)
+        revisions = response.context["history"].get_revisions()
+        self.assertEqual(len(revisions), 2)
+        for revision, _ in revisions:
+            self.assertEqual(revision.user, self.user)
+        self.assertContains(response, "Durand")
+        self.assertContains(response, "Archivée")
+
+    def test_mauvais_gestionnaire(self):
+        other_ads_manager = ADSManagerFactory()
+        ADSManagerRequestFactory(user=self.user, ads_manager=other_ads_manager)
+        inscription = InscriptionListeAttenteFactory(ads_manager=self.ads_manager)
+        response = self.client.get(self.get_url(inscription, other_ads_manager))
+        self.assertEqual(response.status_code, http.HTTPStatus.NOT_FOUND)
+
+
 class TestFormulaireArchivageView(ClientTestCase):
     def test_get_formulaire_archivage_inscription(self):
         inscription = InscriptionListeAttenteFactory(ads_manager=self.ads_manager)
