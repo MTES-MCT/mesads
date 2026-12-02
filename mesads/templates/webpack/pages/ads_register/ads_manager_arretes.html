@@ -36,7 +36,7 @@
               <div class="fr-card__end">
                 <p>
                   <small>
-                    Nombre d'ADS autorisée: {{dernier_arrete.nombre_ads}}
+                    Nombre d'ADS autorisée: {{dernier_arrete.nombre_ads|default_if_none:"Non renseigné"}}
                   </small>
                 </p>
                 <span>
@@ -65,6 +65,7 @@
                     </p>
                   </div>
 
+                  {% if is_manager %}
                   <div>
                     <button aria-controls="modal-modif-dernier-arrete" data-fr-opened="false" type="button" class="fr-btn fr-btn--sm fr-icon-pencil-line" aria-label="Modifier l'arrêté {{dernier_arrete.human_filename}}"></button>
 
@@ -164,6 +165,7 @@
                     </dialog>
 
                   </div>
+                  {% endif %}
                 </div>
               </div>
             </div>
@@ -175,6 +177,7 @@
   <hr>
   {% endif %}
 
+  {% if is_manager %}
   <div class="fr-container mb-2">
     <h2>Nouvel arrêté</h2>
     <form class="mt-2" method="post" enctype="multipart/form-data">
@@ -207,10 +210,10 @@
 
       {% include "form_fields/number.html" with field=form.nombre_ads field_errors=form.errors.nombre_ads required=form.fields.nombre_ads.required %}
 
-
       <button class="fr-btn" type="submit" name="action" value="attribution_ads">Valider</button>
     </form>
   </div>
+  {% endif %}
 
   {% if arretes %}
     <hr>
@@ -229,7 +232,7 @@
                 <div class="fr-card__end">
                   <p>
                     <small>
-                      Nombre d'ADS autorisée: {{arrete.nombre_ads}}
+                      Nombre d'ADS autorisée: {{arrete.nombre_ads|default_if_none:"Non renseigné"}}
                     </small>
                   </p>
                   <span>
@@ -254,9 +257,9 @@
                         Arrêté pris le {{arrete.date_arrete}}
                       </small>
                     </p>
-
-                    <div>
                     
+                    {% if is_manager %}
+                    <div>
                       <button aria-controls="modal-suppression-arrete-{{arrete.id}}" data-fr-opened="false" type="button" class="fr-btn fr-btn--sm fr-icon-delete-line" aria-label="Supprimer l'arrêté {{arrete.human_filename}}"></button>
 
                       <dialog
@@ -288,6 +291,7 @@
                         </div>
                       </dialog>
                     </div>
+                    {% endif %}
                   </div>
                 </div>
               </div>
@@ -295,5 +299,7 @@
           </div>
         </div>
         {% endfor %}
+        </div>
+    </div>
   {% endif %}
 {% endblock body-content %}

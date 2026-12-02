@@ -11,12 +11,29 @@
     </a>
   </li>
   <li>
-    <a class="fr-breadcrumb__link"
-      href="{% url 'app.ads-manager.detail' manager_id=ads.ads_manager.id %}">{{ ads.ads_manager.content_object.display_text|capfirst }}</a>
+    <a
+      class="fr-breadcrumb__link"
+      href="{% url 'app.ads-manager.detail' manager_id=ads.ads_manager.id %}"
+    >
+      {{ ads.ads_manager.content_object.display_text|capfirst }}
+    </a>
   </li>
   <li>
-    <a class="fr-breadcrumb__link"
-      href="{% url 'app.ads.detail' manager_id=ads.ads_manager.id ads_id=ads.id %}">ADS #{{ ads.number }}</a>
+    {% if is_manager %}
+    <a
+      class="fr-breadcrumb__link"
+      href="{% url 'app.ads.detail' manager_id=ads.ads_manager.id ads_id=ads.id %}"
+    >
+      Consultation de l'ADS #{{ ads.number }}
+    </a>
+    {% else %}
+    <a
+      class="fr-breadcrumb__link"
+      href="{% url 'app.ads-manager.consultation-ads' manager_id=ads.ads_manager.id ads_id=ads.id %}"
+    >
+      Consultation de l'ADS #{{ ads.number }}
+    </a>
+    {% endif %}
   </li>
   <li>
     <a class="fr-breadcrumb__link" aria-current="page">Historique des modifications</a>

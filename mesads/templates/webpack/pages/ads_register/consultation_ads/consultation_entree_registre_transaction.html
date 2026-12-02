@@ -1,0 +1,87 @@
+{% extends "base_container.html" %}
+
+{% block breadcrumb %}
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.ads-manager.administrations' %}">Administrations en gestion</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.transaction-liste' manager_id=ads_manager.id %}">Registre des transactions {{ads_manager.content_object.display_text}}</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" aria-current="page">Consultation de l'entrée {{ entree.id }}</a>
+  </li>
+{% endblock %}
+
+{% block body-content %}
+  <style>
+    dt {
+      font-weight: bold;
+    }
+  </style>
+
+  <h1>Transaction - ADS {{ entree.ads.number }}</h1>
+
+  <h2>{{ads_manager.content_object.display_text|capfirst}}</h2>
+
+  <p>
+    <a
+      class="fr-link fr-icon-arrow-right-line fr-link--icon-right"
+      href="{% url 'app.transaction-historique' manager_id=ads_manager.id entree_id=entree.id %}"
+    >
+      <span class="fr-icon-draft-line" aria-hidden="true"></span>
+      Voir l'historique des modifications
+    </a>
+  </p>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="p-2 border border-neutral-300">
+      <h2>Transaction</h2>
+
+      <dl>
+        <dt>ADS :</dt>
+        <dd>
+          <a href="{% url 'app.ads-manager.consultation-ads' manager_id=ads_manager.id ads_id=entree.ads.id %}">
+            {{ entree.ads.number }}
+          </a>
+        </dd>
+
+        <dt>Statut :</dt>
+        <dd>{{ entree.get_statut_display }}</dd>
+
+        <dt>Date de la transaction :</dt>
+        <dd>{{ entree.date_transaction|default:"Non renseigné" }}</dd>
+
+        <dt>Montant de la transaction (HT) :</dt>
+        <dd>{% if entree.montant_transaction is not None %}{{ entree.montant_transaction }} €{% else %}Non renseigné{% endif %}</dd>
+
+        <dt>Date de création de l'entrée :</dt>
+        <dd>{{ entree.creation_date }}</dd>
+
+        <dt>Dernière mise à jour :</dt>
+        <dd>{{ entree.derniere_maj }}</dd>
+      </dl>
+    </div>
+
+    <div class="p-2 border border-neutral-300">
+      <h2>Exploitants</h2>
+
+      <dl>
+        <dt>Ancien exploitant (titulaire) :</dt>
+        <dd>{{ entree.ancien_exploitant|default:"Non renseigné" }}</dd>
+
+        <dt>Nouvel exploitant présenté :</dt>
+        <dd>{{ entree.nouvel_exploitant|default:"Non renseigné" }}</dd>
+
+        <dt>Numéro SIREN du nouvel exploitant :</dt>
+        <dd>{{ entree.siren_nouvel_exploitant|default:"Non renseigné" }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="fr-mt-4w">
+    <a class="fr-btn fr-btn--secondary" href="{% url 'app.transaction-liste' manager_id=ads_manager.id %}">Retour</a>
+  </div>
+{% endblock body-content %}

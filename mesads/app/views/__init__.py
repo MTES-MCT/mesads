@@ -32,8 +32,11 @@ from .ads_manager_request import (  # noqa: F401
 )
 from .arretes import ListeArretesFilesView, TelechargementArreteView  # noqa: F401
 from .consultation_ads_views import (  # noqa: F401
+    ConsultationADSPrefectureView,
     ConsultationADSSearchView,
     ConsultationADSView,
+    ConsultationEntreeRegistreTransactionView,
+    ConsultationInscriptionListeAttenteView,
     ExportADSPDFView,
 )
 from .dashboards import DashboardsView  # noqa: F401

@@ -35,7 +35,6 @@
       <p>{{ ads_manager.content_object.display_text|capfirst }}</p>
     </div>
   </div>
-  
 
   <div class="fr-table fr-table--no-scroll fr-table--multiline fr-table--no-caption" id="table-0-component">
     <div class="fr-table__wrapper">
@@ -59,9 +58,15 @@
               {% for entree in entrees %}
                 <tr>
                   <td>
+                    {% if is_manager %}
                     <a href="{% url 'app.ads.detail' manager_id=ads_manager.id ads_id=entree.ads.id %}">
                       {{entree.ads.number}}
                     </a>
+                    {% else %}
+                    <a href="{% url 'app.ads-manager.consultation-ads' manager_id=ads_manager.id ads_id=entree.ads.id %}">
+                      {{entree.ads.number}}
+                    </a>
+                    {% endif %}
                   </td>
                   <td> {{entree.date_transaction|default_if_none:""}} </td>
                   <td> {{entree.ancien_exploitant}} </td>
@@ -76,10 +81,12 @@
                     {% endif %}
                   </td>
                   <td>
+                    {% if is_manager %}
                     <form method="post" action="{% url 'app.transaction-restauration' manager_id=ads_manager.id entree_id=entree.id %}">
                       {% csrf_token %}
                       <button type="submit" class="fr-btn">Restaurer</button>
                     </form>
+                    {% endif %}
                   </td>
                 </tr>
 
@@ -90,7 +97,5 @@
       </div>
     </div>
   </div>
-
-
 
 {% endblock body-content %}

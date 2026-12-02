@@ -3,7 +3,10 @@
 
 {% block breadcrumb %}
   <li>
-    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Administrations en gestion</a>
+    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.ads-manager.administrations' %}">Administrations en gestion</a>
   </li>
   <li>
     <a class="fr-breadcrumb__link" href="{% url 'app.liste_attente' manager_id=ads_manager.id %}">
@@ -147,12 +150,7 @@
                 <span class="fr-icon-info-line fr-icon--lg" aria-hidden="true"></span> Vérification des informations
               </h2>
               <p>
-                Avant de procéder à l'attribution, veuillez vérifier que:
-                <ul>
-                  <li>
-                    Les demandes en cours sont bien à jour.
-                  </li>
-                </ul>
+                Avant de procéder à l'attribution, veuillez vérifier que les demandes en cours sont bien à jour.
                 Si c'est déjà le cas, vous pouvez fermer cette fenêtre.
               </p>
               <a class="fr-btn" href="{% url 'app.liste_attente' manager_id=ads_manager.id %}">Retour à la liste d'attente</a>

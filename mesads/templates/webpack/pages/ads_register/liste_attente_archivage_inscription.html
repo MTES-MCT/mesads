@@ -2,7 +2,10 @@
 
 {% block breadcrumb %}
   <li>
-    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Administrations en gestion</a>
+    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.ads-manager.administrations' %}">Administrations en gestion</a>
   </li>
   <li>
     <a class="fr-breadcrumb__link" href="{% url 'app.liste_attente' manager_id=ads_manager.id %}">Liste d'attente {{ads_manager.content_object.display_text}}</a>
@@ -17,7 +20,6 @@
     <h1>Archivage de la demande</h1>
 
     <h2>{{ads_manager.content_object.display_text|capfirst}}</h2>
-
 
     <div class="fr-notice fr-notice--info">
       <div class="fr-container">

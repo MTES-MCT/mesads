@@ -19,6 +19,27 @@ def is_staff(user, *args, **kwargs):
     return user.is_staff or user.is_superuser
 
 
+def _objets_appartiennent_au_gestionnaire(ads_manager, kwargs):
+    """Vérifie que les objets désignés dans l'URL relèvent bien de ads_manager."""
+    if kwargs.get("entree_id"):
+        return EntreeRegistreTransaction.with_deleted.filter(
+            id=kwargs["entree_id"], ads__ads_manager=ads_manager
+        ).exists()
+    if kwargs.get("ads_id"):
+        return ADS.with_deleted.filter(
+            id=kwargs["ads_id"], ads_manager=ads_manager
+        ).exists()
+    if kwargs.get("inscription_id"):
+        return InscriptionListeAttente.with_deleted.filter(
+            id=kwargs["inscription_id"], ads_manager=ads_manager
+        ).exists()
+    if kwargs.get("arrete_id"):
+        return ADSManagerDecree.objects.filter(
+            id=kwargs["arrete_id"], ads_manager=ads_manager
+        ).exists()
+    return True
+
+
 def is_manager(user, *args, **kwargs):
     if kwargs.get("manager_id"):
         manager_request = ADSManagerRequest.objects.filter(
@@ -29,24 +50,9 @@ def is_manager(user, *args, **kwargs):
         if not manager_request:
             return False
 
-        if kwargs.get("entree_id"):
-            return EntreeRegistreTransaction.with_deleted.filter(
-                id=kwargs["entree_id"], ads__ads_manager=manager_request.ads_manager
-            ).exists()
-        if kwargs.get("ads_id"):
-            return ADS.with_deleted.filter(
-                id=kwargs["ads_id"], ads_manager=manager_request.ads_manager
-            ).exists()
-        if kwargs.get("inscription_id"):
-            return InscriptionListeAttente.with_deleted.filter(
-                id=kwargs["inscription_id"], ads_manager=manager_request.ads_manager
-            ).exists()
-        if kwargs.get("arrete_id"):
-            return ADSManagerDecree.objects.filter(
-                id=kwargs["arrete_id"], ads_manager=manager_request.ads_manager
-            ).exists()
-
-        return True
+        return _objets_appartiennent_au_gestionnaire(
+            manager_request.ads_manager, kwargs
+        )
     return False
 
 
@@ -62,11 +68,14 @@ def is_administrator(user, *args, **kwargs):
         if not ads_manager:
             return False
 
-        return DemandeGestionPrefecture.objects.filter(
+        if not DemandeGestionPrefecture.objects.filter(
             administrator=ads_manager.administrator,
             user=user,
             statut=DemandeGestionPrefecture.ACCEPTE,
-        ).exists()
+        ).exists():
+            return False
+
+        return _objets_appartiennent_au_gestionnaire(ads_manager, kwargs)
     elif kwargs.get("vehicule_numero"):
         vehicule = Vehicule.objects.filter(numero=kwargs.get("vehicule_numero")).first()
         if not vehicule:

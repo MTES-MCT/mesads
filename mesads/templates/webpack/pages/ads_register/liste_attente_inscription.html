@@ -2,7 +2,10 @@
 
 {% block breadcrumb %}
   <li>
-    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Administrations en gestion</a>
+    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.ads-manager.administrations' %}">Administrations en gestion</a>
   </li>
   <li>
     <a class="fr-breadcrumb__link" href="{% url 'app.liste_attente' manager_id=ads_manager.id %}">Liste d'attente {{ads_manager.content_object.display_text}}</a>
@@ -93,7 +96,6 @@
             />
           </span>
           <span class="fr-hint-text">{{ form.numero_licence.help_text }}</span>
-
           
         </label>
 

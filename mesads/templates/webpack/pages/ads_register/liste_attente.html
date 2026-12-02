@@ -3,7 +3,10 @@
 
 {% block breadcrumb %}
   <li>
-    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Administrations en gestion</a>
+    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.ads-manager.administrations' %}">Administrations en gestion</a>
   </li>
   <li>
     <a class="fr-breadcrumb__link" aria-current="page">Liste d'attente {{ads_manager.content_object.display_text}}</a>
@@ -18,33 +21,35 @@
 
     <div class="flex flex-col md:flex-row gap-3">
       <div class="fr-btns-group md:w-1/2">
-        <a
-          class="fr-btn fr-btn--primary w-full"
-          href="{% url 'app.liste_attente_inscription' manager_id=ads_manager.id %}"
-        >
-          Nouvelle demande d'inscription
-        </a>
-        {% if attribution_allowed %}
-        <a
-          class="fr-btn fr-btn--primary mt-1 w-full"
-          href="{% url 'app.liste_attente_attribution' manager_id=ads_manager.id %}"
+        {% if is_manager %}
+          <a
+            class="fr-btn fr-btn--primary w-full"
+            href="{% url 'app.liste_attente_inscription' manager_id=ads_manager.id %}"
+          >
+            Nouvelle demande d'inscription
+          </a>
+          {% if attribution_allowed %}
+          <a
+            class="fr-btn fr-btn--primary mt-1 w-full"
+            href="{% url 'app.liste_attente_attribution' manager_id=ads_manager.id %}"
 
-        >
-          Attribuer une ADS
-        </a>
-        {% else %}
-          <button type="button" disabled class="fr-btn">Attribuer une ADS</button>
-          {% if attribution_allowed == False %}
-            <div class="mx-2 mb-3 fr-notice fr-notice--alert">
-              <div class="fr-container">
-                <div class="fr-notice__body">
-                  <p>
-                    <span class="fr-notice__title"></span>
-                    Vous devez archiver toutes les demandes expirées avant de pouvoir attribuer une ADS
-                  </p>
+          >
+            Attribuer une ADS
+          </a>
+          {% else %}
+            <button type="button" disabled class="fr-btn">Attribuer une ADS</button>
+            {% if attribution_allowed == False %}
+              <div class="mx-2 mb-3 fr-notice fr-notice--alert">
+                <div class="fr-container">
+                  <div class="fr-notice__body">
+                    <p>
+                      <span class="fr-notice__title"></span>
+                      Vous devez archiver toutes les demandes expirées avant de pouvoir attribuer une ADS
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
+            {% endif %}
           {% endif %}
         {% endif %}
         <a
@@ -78,6 +83,7 @@
           </div>
         </div>
 
+        {% if is_manager %}
         <form method="post" action="{% url 'app.liste_attente_make_public' manager_id=ads_manager.id %}">
           {% csrf_token %}
 
@@ -107,15 +113,14 @@
             </noscript>
           </div>
         </form>
+        {% endif %}
       </div>
     </div>
   </div>
 
-  
-
   <div class="mt-5 flex flex-col">
     <div class="flex flex-col md:flex-row gap-3 md:items-center">
-      <form method="GET" class="fr-search-bar" role="search">
+      <form method="get" class="fr-search-bar" role="search">
         <label class="fr-label" for="search-input"> Rechercher </label>
         <input class="fr-input" aria-describedby="search-input-messages" placeholder="Rechercher" name="search" id="search-input" type="search" value="{{search}}">
         <div class="fr-messages-group" id="search-input-messages" aria-live="polite">
@@ -193,7 +198,7 @@
                       {% endif %}
                     </td>
                     <td>
-
+                      {% if is_manager %}
                       {% if inscription.status != "inscrit" %}
                         <a
                           class="fr-btn fr-icon-draft-line mb-0.5"
@@ -212,6 +217,16 @@
                           Modifier la demande {{inscription.numero}}
                         </span>
                       </a>
+                      {% else %}
+                      <a
+                        class="fr-btn fr-btn--secondary fr-icon-eye-line"
+                        href="{% url 'app.liste_attente_inscription_consultation' manager_id=ads_manager.id inscription_id=inscription.id %}"
+                      >
+                        <span class="fr-sr-only">
+                          Consulter la demande {{inscription.numero}}
+                        </span>
+                      </a>
+                      {% endif %}
                     </td>
                   </tr>
                 {% endfor %}

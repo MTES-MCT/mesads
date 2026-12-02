@@ -1,0 +1,112 @@
+{% extends "base_container.html" %}
+
+{% block breadcrumb %}
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.ads-manager.administrations' %}">Administrations en gestion</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.liste_attente' manager_id=ads_manager.id %}">Liste d'attente {{ads_manager.content_object.display_text}}</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" aria-current="page">Consultation de l'inscription {{ inscription.numero }}</a>
+  </li>
+{% endblock %}
+
+{% block body-content %}
+  <style>
+    dt {
+      font-weight: bold;
+    }
+  </style>
+
+  <h1>Inscription {{ inscription.numero }} - {{ inscription.nom }} {{ inscription.prenom }}</h1>
+
+  <h2>{{ads_manager.content_object.display_text|capfirst}}</h2>
+
+  <p>
+    <a
+      class="fr-link fr-icon-arrow-right-line fr-link--icon-right"
+      href="{% url 'app.liste_attente_inscription_historique' manager_id=ads_manager.id inscription_id=inscription.id %}"
+    >
+      <span class="fr-icon-draft-line" aria-hidden="true"></span>
+      Voir l'historique des modifications
+    </a>
+  </p>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="p-2 border border-neutral-300">
+      <h2>Demandeur</h2>
+
+      <dl>
+        <dt>Numéro d'enregistrement :</dt>
+        <dd>{{ inscription.numero|default:"Non renseigné" }}</dd>
+
+        <dt>Nom :</dt>
+        <dd>{{ inscription.nom }}</dd>
+
+        <dt>Prénom :</dt>
+        <dd>{{ inscription.prenom }}</dd>
+
+        <dt>N° de la carte professionnelle :</dt>
+        <dd>{{ inscription.numero_licence }}</dd>
+      </dl>
+    </div>
+
+    <div class="p-2 border border-neutral-300">
+      <h2>Coordonnées</h2>
+
+      <dl>
+        <dt>Téléphone :</dt>
+        <dd>{{ inscription.numero_telephone|default:"Non renseigné" }}</dd>
+
+        <dt>Adresse électronique :</dt>
+        <dd>{{ inscription.email|default:"Non renseigné" }}</dd>
+
+        <dt>Adresse postale :</dt>
+        <dd>{{ inscription.adresse|default:"Non renseigné" }}</dd>
+      </dl>
+    </div>
+
+    <div class="p-2 border border-neutral-300">
+      <h2>Demande</h2>
+
+      <dl>
+        <dt>Statut de la demande :</dt>
+        <dd>{{ inscription.get_status_display }}</dd>
+
+        <dt>Date de dépôt de la demande initiale :</dt>
+        <dd>{{ inscription.date_depot_inscription|default:"Non renseigné" }}</dd>
+
+        <dt>Date de la dernière demande de renouvellement :</dt>
+        <dd>{{ inscription.date_dernier_renouvellement|default:"Non renseigné" }}</dd>
+
+        <dt>Date de fin de validité de la demande :</dt>
+        <dd>{{ inscription.date_fin_validite|default:"Non renseigné" }}</dd>
+
+        {% if inscription.date_contact %}
+          <dt>Date de contact du demandeur :</dt>
+          <dd>{{ inscription.date_contact }}</dd>
+
+          <dt>Délai de réponse (en jours) :</dt>
+          <dd>{{ inscription.delai_reponse|default:"Non renseigné" }}</dd>
+        {% endif %}
+      </dl>
+    </div>
+
+    <div class="p-2 border border-neutral-300">
+      <h2>Informations complémentaires</h2>
+
+      <dl>
+        <dt>Commentaire :</dt>
+        <dd>{{ inscription.commentaire|default:"Aucun commentaire"|linebreaksbr }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="fr-mt-4w">
+    <a class="fr-btn fr-btn--secondary" href="{% url 'app.liste_attente' manager_id=ads_manager.id %}">Retour</a>
+  </div>
+{% endblock body-content %}

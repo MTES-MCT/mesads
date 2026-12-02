@@ -1,0 +1,34 @@
+{% extends "base_container.html" %}
+
+{% block breadcrumb %}
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.ads-manager.administrations' %}">Administrations en gestion</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link"
+      href="{% url 'app.ads-manager.detail' manager_id=ads_manager.id %}">{{ ads_manager.content_object.display_text|capfirst }}</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link" aria-current="page">Consultation de l'ADS #{{ ads.number }}</a>
+  </li>
+{% endblock %}
+
+{% block body-content %}
+  <h1>ADS #{{ads.number}} - {{ads.ads_manager.human_name}}</h1>
+
+  <p>
+    <a
+      class="fr-link fr-icon-arrow-right-line fr-link--icon-right"
+      href="{% url 'app.ads.history' manager_id=ads_manager.id ads_id=ads.id %}"
+    >
+      <span class="fr-icon-draft-line" aria-hidden="true"></span>
+      Voir l'historique des modifications
+    </a>
+  </p>
+
+  {% include "pages/ads_register/ads_lecture_seule.html" %}
+
+{% endblock body-content %}
