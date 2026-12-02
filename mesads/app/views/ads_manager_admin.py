@@ -48,6 +48,10 @@ from ..services.export import (
     get_ads_data_for_excel_export,
     get_gestionnaires_data_for_excel_export,
 )
+from ..services.permissions import (
+    log_demande_acces_change,
+    renouvelle_demande_acces,
+)
 from .export import ExcelExporter
 
 
@@ -250,12 +254,15 @@ class ADSManagerAdministratorListeGestionnaires(ADSManagerAdministratorMixin, Li
             id=request.POST.get("ads_manager_id"),
             administrator=self.ads_manager_administrator,
         )
-        ADSManagerRequest.objects.create(
+        ads_manager_request = ADSManagerRequest.objects.create(
             user=self.request.user,
             ads_manager=ads_manager,
             statut=ADSManagerRequest.ACCEPTE,
             accepted_at=date.today(),
             expire_at=date.today() + relativedelta(years=2),
+        )
+        log_demande_acces_change(
+            ads_manager_request, old_statut=None, actor=request.user, request=request
         )
         url_access = reverse(
             "app.ads-manager-admin.requests",
@@ -292,12 +299,20 @@ class ADSManagerRequestsChangeView(ADSManagerAdministratorMixin, View):
         if action not in self.actions:
             raise SuspiciousOperation("Invalid action")
 
+        old_statut = ads_manager_request.statut
+
         if action == self.AUTORISER:
             if ads_manager_request.statut in [
                 ADSManagerRequest.EN_ATTENTE,
                 ADSManagerRequest.REFUSE,
             ]:
                 ads_manager_request.accepte()
+                log_demande_acces_change(
+                    ads_manager_request,
+                    old_statut=old_statut,
+                    actor=request.user,
+                    request=request,
+                )
                 messages.success(
                     self.request,
                     "La demande a bien été acceptée.",
@@ -317,6 +332,12 @@ class ADSManagerRequestsChangeView(ADSManagerAdministratorMixin, View):
 
         if action == self.REFUSER:
             ads_manager_request.refuse()
+            log_demande_acces_change(
+                ads_manager_request,
+                old_statut=old_statut,
+                actor=request.user,
+                request=request,
+            )
             messages.success(
                 self.request,
                 "La demande a bien été refusée.",
@@ -338,7 +359,9 @@ class ADSManagerRequestsChangeView(ADSManagerAdministratorMixin, View):
             ):
                 raise SuspiciousOperation("Invalid action")
             else:
-                ads_manager_request.renouvelle()
+                renouvelle_demande_acces(
+                    ads_manager_request, actor=request.user, request=request
+                )
                 messages.success(
                     self.request,
                     "La demande a bien été renouvelée.",

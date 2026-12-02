@@ -11,6 +11,7 @@ from mesads.app.services.demande_gestion import (
     update_statut_ads_manager_request,
     update_statut_demande_gestion_prefecture,
 )
+from mesads.users.models import PermissionAuditEntry
 from mesads.users.tests.factories import UserFactory
 
 from ..factories import (
@@ -127,6 +128,16 @@ def test_update_statut_demande_gestion_prefecture(
 
     demande.refresh_from_db()
     assert demande.statut == expected_statut
+
+    entries = PermissionAuditEntry.objects.filter(target_user=user)
+    if expected_count:
+        entry = entries.get()
+        assert entry.action == PermissionAuditEntry.Action.PREFECTURE_MANAGER_EXPIRED
+        assert entry.actor is None
+        assert entry.details["demande_id"] == demande.pk
+        assert entry.details["expire_at"] == demande.expire_at.isoformat()
+    else:
+        assert not entries.exists()
 
 
 @pytest.mark.parametrize(
@@ -259,3 +270,12 @@ def test_update_statut_ads_manager_request(
 
     demande.refresh_from_db()
     assert demande.statut == expected_statut
+
+    entries = PermissionAuditEntry.objects.filter(target_user=demande.user)
+    if expected_count:
+        entry = entries.get()
+        assert entry.action == PermissionAuditEntry.Action.ADS_MANAGER_EXPIRED
+        assert entry.actor is None
+        assert entry.details["ads_manager_request_id"] == demande.pk
+    else:
+        assert not entries.exists()

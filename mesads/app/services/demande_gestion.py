@@ -2,10 +2,12 @@ from datetime import date
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
+from django.db import transaction
 
 from mesads.common.mail import envoi_email
 
 from ..models import ADSManagerRequest, DemandeGestionPrefecture
+from .permissions import log_demande_acces_change
 
 
 def notify_demande_gestion_prefecture():
@@ -30,11 +32,29 @@ def notify_demande_gestion_prefecture():
     return nombre_notifications
 
 
+def _expire_demandes(queryset):
+    """Passe au statut EXPIRE les demandes acceptées dont la date d'expiration
+    est dépassée, et journalise la perte des droits correspondante."""
+    model = queryset.model
+    with transaction.atomic():
+        demandes = list(
+            queryset.filter(statut=model.ACCEPTE, expire_at__lt=date.today())
+        )
+        model.objects.filter(pk__in=[demande.pk for demande in demandes]).update(
+            statut=model.EXPIRE
+        )
+        for demande in demandes:
+            demande.statut = model.EXPIRE
+            log_demande_acces_change(demande, old_statut=model.ACCEPTE)
+    return len(demandes)
+
+
 def update_statut_demande_gestion_prefecture():
-    return DemandeGestionPrefecture.objects.filter(
-        statut=DemandeGestionPrefecture.ACCEPTE,
-        expire_at__lt=date.today(),
-    ).update(statut=DemandeGestionPrefecture.EXPIRE)
+    return _expire_demandes(
+        DemandeGestionPrefecture.objects.select_related(
+            "user", "administrator__prefecture"
+        )
+    )
 
 
 def notify_ads_manager_request():
@@ -60,7 +80,8 @@ def notify_ads_manager_request():
 
 
 def update_statut_ads_manager_request():
-    return ADSManagerRequest.objects.filter(
-        statut=ADSManagerRequest.ACCEPTE,
-        expire_at__lt=date.today(),
-    ).update(statut=ADSManagerRequest.EXPIRE)
+    return _expire_demandes(
+        ADSManagerRequest.objects.select_related(
+            "user", "ads_manager__content_type"
+        ).prefetch_related("ads_manager__content_object")
+    )

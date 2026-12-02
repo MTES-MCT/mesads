@@ -7,6 +7,7 @@ from django.http import HttpResponse
 from reversion.admin import VersionAdmin
 
 from ..models import ADSManagerAdministrator, ADSManagerRequest
+from ..services.permissions import log_demande_acces_change
 
 
 class AdministratorSelectFilter(admin.SimpleListFilter):
@@ -46,6 +47,34 @@ class ADSManagerRequestAdmin(VersionAdmin):
     search_fields = ("user__email",)
 
     actions = ["download_as_csv"]
+
+    def save_model(self, request, obj, form, change):
+        old_statut = ADSManagerRequest.objects.get(pk=obj.pk).statut if change else None
+        super().save_model(request, obj, form, change)
+        log_demande_acces_change(
+            obj, old_statut=old_statut, actor=request.user, request=request
+        )
+
+    def delete_model(self, request, obj):
+        log_demande_acces_change(
+            obj,
+            old_statut=obj.statut,
+            deleted=True,
+            actor=request.user,
+            request=request,
+        )
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset.select_related("user", "ads_manager"):
+            log_demande_acces_change(
+                obj,
+                old_statut=obj.statut,
+                deleted=True,
+                actor=request.user,
+                request=request,
+            )
+        super().delete_queryset(request, queryset)
 
     def download_as_csv(self, request, queryset):
         response = HttpResponse(content_type="text/csv")
