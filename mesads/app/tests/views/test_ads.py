@@ -10,6 +10,7 @@ from mesads.app.models import (
     ADSLegalFile,
     ADSManager,
     ADSManagerAdministrator,
+    ADSManagerRequest,
     ADSUpdateLog,
     ADSUser,
     DemandeGestionPrefecture,
@@ -473,10 +474,15 @@ class TestADSView(ClientTestCase):
         epci_ads = ADS.objects.create(
             number="12346", ads_manager=epci_ads_manager, ads_in_use=True
         )
+        ADSManagerRequest.objects.create(
+            user=self.ads_manager_city35_user,
+            ads_manager=epci_ads_manager,
+            statut=ADSManagerRequest.ACCEPTE,
+        )
 
         # Error, the commune doesn't belong to the same departement than the EPCI
         invalid_commune = Commune.objects.filter(~Q(departement="01")).first()
-        resp = self.admin_client.post(
+        resp = self.ads_manager_city35_client.post(
             f"/registre_ads/gestion/{epci_ads_manager.id}/ads/{epci_ads.id}",
             {
                 "number": epci_ads.id,
@@ -500,7 +506,7 @@ class TestADSView(ClientTestCase):
         )
 
         valid_commune = Commune.objects.filter(departement="01").first()
-        resp = self.admin_client.post(
+        resp = self.ads_manager_city35_client.post(
             f"/registre_ads/gestion/{epci_ads_manager.id}/ads/{epci_ads.id}",
             {
                 "number": epci_ads.id,

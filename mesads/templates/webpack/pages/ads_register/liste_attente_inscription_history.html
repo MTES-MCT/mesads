@@ -5,18 +5,30 @@
     <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
   </li>
   <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.ads-manager.administrations' %}">Administrations en gestion</a>
+  </li>
+  <li>
     <a class="fr-breadcrumb__link"
       href="{% url 'app.liste_attente' manager_id=ads_manager.id %}">
       Liste d'attente {{ ads_manager.content_object.display_text }}
     </a>
   </li>
   {% if not inscription.deleted_at %}
+    {% if is_manager %}
     <li>
       <a class="fr-breadcrumb__link"
         href="{% url 'app.liste_attente_inscription_update' manager_id=ads_manager.id inscription_id=inscription.id %}">
         Inscription n°{{ inscription.numero }}
       </a>
     </li>
+    {% else %}
+    <li>
+      <a class="fr-breadcrumb__link"
+        href="{% url 'app.liste_attente_inscription_consultation' manager_id=ads_manager.id inscription_id=inscription.id %}">
+        Inscription n°{{ inscription.numero }}
+      </a>
+    </li>
+    {% endif %}
   {% endif %}
   <li>
     <a class="fr-breadcrumb__link" aria-current="page">Historique des modifications</a>

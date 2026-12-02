@@ -163,7 +163,7 @@ class TestADSManagerAdminUpdatesView(ClientTestCase):
         ads = ADS.objects.create(
             number="12346", ads_manager=self.ads_manager_city35, ads_in_use=True
         )
-        resp = self.ads_manager_administrator_35_client.post(
+        resp = self.ads_manager_city35_client.post(
             f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{ads.id}",
             {
                 "number": ads.id,
@@ -181,7 +181,7 @@ class TestADSManagerAdminUpdatesView(ClientTestCase):
         self.assertEqual(len(resp.context["updates"][0]["history_entries"]), 1)
 
         # # Update the same ADS again
-        resp = self.ads_manager_administrator_35_client.post(
+        resp = self.ads_manager_city35_client.post(
             f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{ads.id}",
             {
                 "number": ads.id,
