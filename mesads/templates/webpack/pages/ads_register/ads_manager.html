@@ -128,7 +128,7 @@
             </div>
           </div>
         </div>
-        
+        {% if is_manager %}
         <div class="fr-col-12 fr-col-md-6">
           <div class="fr-card">
             <div class="fr-card__body">
@@ -153,6 +153,7 @@
             </div>
           </div>
         </div>
+        {% endif %}
 
       </div>
     </div>
@@ -164,13 +165,14 @@
   </h2>
 
   <div class="flex justify-end gap-2">
+    {% if is_manager %}
     <a
       href="{% url 'app.ads.create' manager_id=ads_manager.id %}"
       class="fr-btn fr-btn--secondary fr-btn--icon-right fr-icon-add-line"
     >
       Ajouter une ADS
     </a>
-
+    {% endif %}
     <a
       href="{% url 'app.exports.ads-manager' manager_id=ads_manager.id %}"
       class="fr-btn fr-btn--secondary fr-btn--icon-right fr-icon-arrow-down-line"
@@ -178,7 +180,6 @@
       Télécharger toutes les ADS (excel)
     </a>
   </div>
-
       
   {% if ads_count %}
 
@@ -213,7 +214,7 @@
 
           <button title="Rechercher dans les ADS" type="submit" class="fr-btn">Rechercher</button>
         </form>
-        <ul class='fr-btns-group fr-btns-group--inline-md'>
+        <ul class="fr-btns-group fr-btns-group--inline-md">
           <li>
             <form method="get">
               <div class="fr-toggle mt-2">
@@ -278,6 +279,7 @@
                     </td>
                     <td class="!text-right">
                       <div class="flex flex-col gap-1">
+                        {% if is_manager %}
                         {% if ads.latest_update_log_is_outdated or ads.latest_update_log is None %}
                           <a
                             class="fr-btn fr-icon-success-line fr-btn--icon-left full-width"
@@ -294,6 +296,16 @@
                         >
                           Modifier
                         </a>
+                        {% else %}
+                        <a
+                          class="fr-btn fr-btn--secondary fr-icon-pencil-line fr-btn--icon-left full-width"
+                          aria-label="Consulter l'ADS {{ads.number}} de {{ ads.owner_name }}"
+                          href="{% url 'app.ads-manager.consultation-ads' manager_id=ads_manager.id ads_id=ads.id %}"
+                        >
+                          Consulter
+                        </a>
+
+                        {% endif %}
 
                       </div>
                     </td>
@@ -342,6 +354,7 @@
       {% else %}
         <div class="fr-alert fr-alert--warning fr-mt-2w">
           <h2 class="fr-alert__title">Aucune ADS enregistrée</h2>
+          {% if is_manager %}
           <p>Aucune ADS n'est actuellement enregistrée pour votre administration. Vous pouvez :</p>
           <ul>
             <li>Enregistrer une nouvelle ADS en utilisant le lien ci-dessus</li>
@@ -352,9 +365,13 @@
               <strong>ou</strong> utiliser le formulaire ci-dessous si la gestion des ADS de votre administration est déléguée à une EPCI
             </li>
           </ul>
+          {% else %}
+          <p>Aucune ADS n'est actuellement enregistrée pour cette administration.</p>
+          {% endif %}
         </div>
       {% endif %}
 
+      {% if is_manager %}
       {% if form.non_field_errors %}
         <div class="fr-input-group fr-input-group--error">
           {% for error in form.non_field_errors %}
@@ -367,6 +384,7 @@
         <section class="fr-accordion">
           <h2 class="fr-accordion__title">
             <button
+              type="button"
               class="fr-accordion__btn"
               aria-expanded="false"
               aria-controls="accordion-115"
@@ -394,6 +412,7 @@
           <section class="fr-accordion">
             <h2 class="fr-accordion__title">
               <button
+                type="button"
                 class="fr-accordion__btn"
                 aria-expanded="false"
                 aria-controls="accordion-116"
@@ -420,6 +439,7 @@
           </section>
         {% endif %}
       </div>
+      {% endif %}
     {% endif %}
   {% endif %}
 {% endblock body-content %}

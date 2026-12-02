@@ -103,6 +103,13 @@ url_gestionnaire = [
         name="app.ads-manager.detail",
     ),
     path(
+        "registre_ads/gestion/<int:manager_id>/consultation/<int:ads_id>/",
+        profil_required(is_staff, is_administrator, is_manager)(
+            views.ConsultationADSPrefectureView.as_view()
+        ),
+        name="app.ads-manager.consultation-ads",
+    ),
+    path(
         "registre_ads/gestion/<int:manager_id>/arretes",
         profil_required(is_staff, is_administrator, is_manager)(
             views.ADSManagerArreteView.as_view()
@@ -111,16 +118,12 @@ url_gestionnaire = [
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/arretes/<int:arrete_id>/update/",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ADSManagerArreteUpdateView.as_view()
-        ),
+        profil_required(is_manager)(views.ADSManagerArreteUpdateView.as_view()),
         name="app.ads-manager.arrete.update",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/arretes/<int:arrete_id>/delete/",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ADSManagerArreteDeleteView.as_view()
-        ),
+        profil_required(is_manager)(views.ADSManagerArreteDeleteView.as_view()),
         name="app.ads-manager.arrete.delete",
     ),
     path(
@@ -132,37 +135,27 @@ url_gestionnaire = [
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/ads/<int:ads_id>",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ADSView.as_view()
-        ),
+        profil_required(is_manager)(views.ADSView.as_view()),
         name="app.ads.detail",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/ads/<int:ads_id>/verification/",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ADSVerificationView.as_view()
-        ),
+        profil_required(is_manager)(views.ADSVerificationView.as_view()),
         name="app.ads.verification",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/ads/<int:ads_id>/verification-confirmation/",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ADSVerificationConfirmationView.as_view()
-        ),
+        profil_required(is_manager)(views.ADSVerificationConfirmationView.as_view()),
         name="app.ads.verification-confirmation",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/ads/<int:ads_id>/delete",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ADSDeleteView.as_view()
-        ),
+        profil_required(is_manager)(views.ADSDeleteView.as_view()),
         name="app.ads.delete",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/ads/",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ADSCreateView.as_view()
-        ),
+        profil_required(is_manager)(views.ADSCreateView.as_view()),
         name="app.ads.create",
     ),
     path(
@@ -202,59 +195,52 @@ url_gestionnaire = [
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/archives/<int:entree_id>",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.RestaurationTransactionView.as_view()
-        ),
+        profil_required(is_manager)(views.RestaurationTransactionView.as_view()),
         name="app.transaction-restauration",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/statut",
-        profil_required(is_staff, is_administrator, is_manager)(
+        profil_required(is_manager)(
             views.ChangementStatutRegistreTransactionView.as_view()
         ),
         name="app.transaction-statut",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/creation",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.TransactionCreateView.as_view()
-        ),
+        profil_required(is_manager)(views.TransactionCreateView.as_view()),
         name="app.transaction-creation",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/selection-ads",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.TransactionSelectionADSFormView.as_view()
-        ),
+        profil_required(is_manager)(views.TransactionSelectionADSFormView.as_view()),
         name="app.transaction-choix-ads",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/documents",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.TransactionDocumentsFormView.as_view()
-        ),
+        profil_required(is_manager)(views.TransactionDocumentsFormView.as_view()),
         name="app.transaction-documents",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/enregistrement",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.TransactionEnregistrementFormView.as_view()
-        ),
+        profil_required(is_manager)(views.TransactionEnregistrementFormView.as_view()),
         name="app.transaction-enregistrement",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/confirmation",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.TransactionConfirmationView.as_view()
-        ),
+        profil_required(is_manager)(views.TransactionConfirmationView.as_view()),
         name="app.transaction-confirmation",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.TransactionEditView.as_view()
-        ),
+        profil_required(is_manager)(views.TransactionEditView.as_view()),
         name="app.transaction-edition",
+    ),
+    path(
+        "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/consultation",
+        profil_required(is_staff, is_administrator, is_manager)(
+            views.ConsultationEntreeRegistreTransactionView.as_view()
+        ),
+        name="app.transaction-consultation",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/historique",
@@ -265,9 +251,7 @@ url_gestionnaire = [
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/archivage",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ArchivageTransactionDeleteView.as_view()
-        ),
+        profil_required(is_manager)(views.ArchivageTransactionDeleteView.as_view()),
         name="app.transaction-archivage",
     ),
     path(
@@ -310,14 +294,12 @@ url_liste_attente = [
     ),
     path(
         "liste_attente/<int:manager_id>/attribution-ads/",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.AttributionListeAttenteView.as_view()
-        ),
+        profil_required(is_manager)(views.AttributionListeAttenteView.as_view()),
         name="app.liste_attente_attribution",
     ),
     path(
         "liste_attente/<int:manager_id>/attribution-ads/<int:inscription_id>/",
-        profil_required(is_staff, is_administrator, is_manager)(
+        profil_required(is_manager)(
             views.InscriptionTraitementListeAttenteView.as_view()
         ),
         name="app.liste_attente_traitement_demande",
@@ -338,17 +320,24 @@ url_liste_attente = [
     ),
     path(
         "liste_attente/<int:manager_id>/inscription/",
-        profil_required(is_staff, is_administrator, is_manager)(
+        profil_required(is_manager)(
             views.CreationInscriptionListeAttenteView.as_view()
         ),
         name="app.liste_attente_inscription",
     ),
     path(
         "liste_attente/<int:manager_id>/<int:inscription_id>/",
-        profil_required(is_staff, is_administrator, is_manager)(
+        profil_required(is_manager)(
             views.ModificationInscriptionListeAttenteView.as_view()
         ),
         name="app.liste_attente_inscription_update",
+    ),
+    path(
+        "liste_attente/<int:manager_id>/<int:inscription_id>/consultation/",
+        profil_required(is_staff, is_administrator, is_manager)(
+            views.ConsultationInscriptionListeAttenteView.as_view()
+        ),
+        name="app.liste_attente_inscription_consultation",
     ),
     path(
         "liste_attente/<int:manager_id>/<int:inscription_id>/historique/",
@@ -359,30 +348,24 @@ url_liste_attente = [
     ),
     path(
         "liste_attente/<int:manager_id>/archivage/<int:inscription_id>/",
-        profil_required(is_staff, is_administrator, is_manager)(
+        profil_required(is_manager)(
             views.ArchivageInscriptionListeAttenteView.as_view()
         ),
         name="app.liste_attente_inscription_archivage",
     ),
     path(
         "liste_attente/<int:manager_id>/archivage/<int:inscription_id>/restaurer/",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.RestaurationInscriptionView.as_view()
-        ),
+        profil_required(is_manager)(views.RestaurationInscriptionView.as_view()),
         name="app.liste_attente_inscription_restaurer",
     ),
     path(
         "liste_attente/<int:manager_id>/archivage/confirmation/",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ArchivageConfirmationView.as_view()
-        ),
+        profil_required(is_manager)(views.ArchivageConfirmationView.as_view()),
         name="app.liste_attente_inscription_archivage_confirmation",
     ),
     path(
         "liste_attente/<int:manager_id>/make-public/",
-        profil_required(is_staff, is_administrator, is_manager)(
-            views.ChangementStatutListeView.as_view()
-        ),
+        profil_required(is_manager)(views.ChangementStatutListeView.as_view()),
         name="app.liste_attente_make_public",
     ),
     path(
