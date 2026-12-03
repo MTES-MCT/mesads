@@ -55,8 +55,8 @@ class ADSManagerRequestCount(admin.SimpleListFilter):
 
         queryset = queryset.annotate(
             ads_manager_request_count=Count(
-                "adsmanagerrequest",
-                filter=Q(adsmanagerrequest__statut=ADSManagerRequest.ACCEPTE),
+                "ads_manager_requests",
+                filter=Q(ads_manager_requests__statut=ADSManagerRequest.ACCEPTE),
             )
         )
         if self.value() == "yes":
@@ -162,7 +162,7 @@ class ADSManagerAdmin(admin.ModelAdmin):
 
     @admin.display(description="Gestionnaire configuré ?")
     def display_ads_manager_request_count(self, ads_manager):
-        if ads_manager.adsmanagerrequest_set.filter(
+        if ads_manager.ads_manager_requests.filter(
             statut=ADSManagerRequest.ACCEPTE
         ).count():
             return "✅"
@@ -234,13 +234,13 @@ class ADSManagerAdmin(admin.ModelAdmin):
         url = (
             reverse("admin:app_adsmanagerrequest_changelist") + f"?ads_manager={obj.id}"
         )
-        accepted = obj.adsmanagerrequest_set.filter(
+        accepted = obj.ads_manager_requests.filter(
             statut=ADSManagerRequest.ACCEPTE
         ).count()
-        pending = obj.adsmanagerrequest_set.filter(
+        pending = obj.ads_manager_requests.filter(
             statut=ADSManagerRequest.EN_ATTENTE
         ).count()
-        refused = obj.adsmanagerrequest_set.filter(
+        refused = obj.ads_manager_requests.filter(
             statut=ADSManagerRequest.REFUSE
         ).count()
         return mark_safe(

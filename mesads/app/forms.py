@@ -2,7 +2,6 @@ from datetime import date
 
 from dal import autocomplete
 from dateutil.relativedelta import relativedelta
-from django import forms
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
@@ -11,6 +10,7 @@ from django.forms import BaseInlineFormSet, inlineformset_factory
 from django.urls import reverse
 from django.utils import timezone
 
+from django import forms
 from mesads.app.services.liste_attente import set_next_date_fin_validite
 from mesads.common.validators import validate_file_size, validate_file_type
 from mesads.fradm.forms import FrenchAdministrationForm

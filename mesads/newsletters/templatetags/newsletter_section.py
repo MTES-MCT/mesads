@@ -1,5 +1,4 @@
 from django import template
-
 from mesads.newsletters.models import NewsLetter
 
 register = template.Library()

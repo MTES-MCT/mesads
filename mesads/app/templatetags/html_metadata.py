@@ -1,10 +1,11 @@
 import yaml
-from django import template
 from django.conf import settings
 from django.template import Template
 from django.urls import resolve
 from django.urls.exceptions import Resolver404
 from django.utils.safestring import mark_safe
+
+from django import template
 
 register = template.Library()
 
