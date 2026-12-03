@@ -35,6 +35,7 @@ class ADSManagerRequestFilter(admin.SimpleListFilter):
         if self.value() == "yes":
             return queryset.filter(
                 ads_manager_requests__isnull=False,
+                ads_manager_requests__statut=ADSManagerRequest.ACCEPTE,
             )
         elif self.value() == "no":
             return queryset.filter(
@@ -140,6 +141,7 @@ class UserAdmin(BaseUserAdmin):
         "is_staff",
         "is_active",
         "proconnect_sub",
+        "proconnect_siret",
         "proconnect_link_allowed",
         "admin_roles_link",
         "ads_manager_request_link",
@@ -164,6 +166,7 @@ class UserAdmin(BaseUserAdmin):
         "audit_entries_link",
         "permission_audit_entries_link",
         "proconnect_sub",
+        "proconnect_siret",
     )
 
     search_fields = ("email",)

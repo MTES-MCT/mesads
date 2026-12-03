@@ -1,6 +1,6 @@
-from django import template
 from django.urls import reverse
 
+from django import template
 from mesads.app.models import EntreeRegistreTransaction
 
 register = template.Library()

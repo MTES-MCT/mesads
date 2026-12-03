@@ -1,6 +1,7 @@
 from dal import autocomplete
-from django import forms
 from django.core.exceptions import ValidationError
+
+from django import forms
 
 from .models import EPCI, Aeroport, Commune, Prefecture
 

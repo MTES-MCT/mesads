@@ -1,7 +1,7 @@
 from dal import autocomplete
-from django import forms
 from django.core.exceptions import ValidationError
 
+from django import forms
 from mesads.fradm.models import Commune, Prefecture
 
 from .models import Proprietaire, Vehicule
