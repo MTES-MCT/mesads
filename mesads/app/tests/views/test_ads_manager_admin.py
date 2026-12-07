@@ -16,6 +16,7 @@ from mesads.app.models import (
     InscriptionListeAttente,
 )
 from mesads.unittest import ClientTestCase
+from mesads.users.models import PermissionAuditEntry
 
 from ..factories import DemandeGestionPrefectureFactory, InscriptionListeAttenteFactory
 
@@ -390,6 +391,12 @@ class TestAdsManagerAdministratorView(ClientTestCase):
             1,
         )
 
+        entry = PermissionAuditEntry.objects.get(
+            target_user=self.ads_manager_administrator_35_user
+        )
+        self.assertEqual(entry.action, PermissionAuditEntry.Action.ADS_MANAGER_GRANTED)
+        self.assertEqual(entry.actor, self.ads_manager_administrator_35_user)
+
 
 class TestDemandeGestionPrefecture(ClientTestCase):
     def setUp(self):
@@ -489,6 +496,27 @@ def url_change(demande, action):
     )
 
 
+def audit_entries(user):
+    return list(
+        PermissionAuditEntry.objects.filter(target_user=user).order_by(
+            "created_at", "pk"
+        )
+    )
+
+
+def assert_audit_entry(demande, action, ads_manager_administrator):
+    """Vérifie qu'une unique entrée `action` a été journalisée pour la demande,
+    avec pour auteur le gestionnaire de préfecture connecté."""
+    [entry] = audit_entries(demande.user)
+    assert entry.action == action
+    assert entry.actor.demandes_gestion_prefecture.filter(
+        administrator=ads_manager_administrator
+    ).exists()
+    assert entry.details["ads_manager_request_id"] == demande.id
+    assert entry.details["ads_manager_id"] == demande.ads_manager_id
+    return entry
+
+
 def url_liste(ads_manager_administrator):
     return reverse(
         "app.ads-manager-admin.requests",
@@ -519,6 +547,12 @@ def test_change_autoriser(
     assert demande.expire_at == date.today() + relativedelta(years=2)
     assert len(mailoutbox) == 1
     assert mailoutbox[0].to == [demande.user.email]
+    entry = assert_audit_entry(
+        demande,
+        PermissionAuditEntry.Action.ADS_MANAGER_GRANTED,
+        ads_manager_administrator,
+    )
+    assert entry.details["expire_at"] == demande.expire_at.isoformat()
 
 
 @pytest.mark.django_db
@@ -536,14 +570,16 @@ def test_change_autoriser_statut_invalide(
     demande.refresh_from_db()
     assert demande.statut == statut
     assert len(mailoutbox) == 0
+    assert audit_entries(demande.user) == []
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "statut",
+    "statut, action_journalisee",
     [
-        ADSManagerRequest.EN_ATTENTE,  # refus
-        ADSManagerRequest.ACCEPTE,  # révocation
+        (ADSManagerRequest.EN_ATTENTE, PermissionAuditEntry.Action.ADS_MANAGER_REFUSED),
+        (ADSManagerRequest.EXPIRE, PermissionAuditEntry.Action.ADS_MANAGER_REFUSED),
+        (ADSManagerRequest.ACCEPTE, PermissionAuditEntry.Action.ADS_MANAGER_REVOKED),
     ],
 )
 def test_change_refuser(
@@ -552,6 +588,7 @@ def test_change_refuser(
     demande_factory,
     mailoutbox,
     statut,
+    action_journalisee,
 ):
     demande = demande_factory(statut=statut)
 
@@ -563,6 +600,7 @@ def test_change_refuser(
     assert demande.statut == ADSManagerRequest.REFUSE
     assert len(mailoutbox) == 1
     assert mailoutbox[0].to == [demande.user.email]
+    assert_audit_entry(demande, action_journalisee, ads_manager_administrator)
 
 
 @pytest.mark.django_db
@@ -590,13 +628,24 @@ def test_change_renouveler_acceptee_bientot_expiree(
     assert demande.notified is False
     assert len(mailoutbox) == 1
     assert mailoutbox[0].to == [demande.user.email]
+    entry = assert_audit_entry(
+        demande,
+        PermissionAuditEntry.Action.ADS_MANAGER_RENEWED,
+        ads_manager_administrator,
+    )
+    assert entry.details["previous_statut"] == ADSManagerRequest.ACCEPTE
+    assert entry.details["previous_expire_at"] == expire_at.isoformat()
+    assert entry.details["expire_at"] == demande.expire_at.isoformat()
 
 
 @pytest.mark.django_db
-def test_change_renouveler_expiree(administrateur_client, demande_factory):
+def test_change_renouveler_expiree(
+    administrateur_client, ads_manager_administrator, demande_factory
+):
+    expire_at = date.today() - timedelta(days=30)
     demande = demande_factory(
         statut=ADSManagerRequest.EXPIRE,
-        expire_at=date.today() - timedelta(days=30),
+        expire_at=expire_at,
         demande_renouvellement=True,
         notified=True,
     )
@@ -611,6 +660,13 @@ def test_change_renouveler_expiree(administrateur_client, demande_factory):
     assert demande.last_renew == date.today()
     assert demande.demande_renouvellement is False
     assert demande.notified is False
+    entry = assert_audit_entry(
+        demande,
+        PermissionAuditEntry.Action.ADS_MANAGER_RENEWED,
+        ads_manager_administrator,
+    )
+    assert entry.details["previous_statut"] == ADSManagerRequest.EXPIRE
+    assert entry.details["previous_expire_at"] == expire_at.isoformat()
 
 
 @pytest.mark.django_db
@@ -652,6 +708,7 @@ def test_change_renouveler_invalide(
     assert demande.statut == statut
     assert demande.expire_at == expire_at
     assert demande.last_renew is None
+    assert audit_entries(demande.user) == []
 
 
 @pytest.mark.django_db

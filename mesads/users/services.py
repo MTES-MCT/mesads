@@ -38,7 +38,7 @@ def delete_old_user_audit_entries():
     return deleted_count
 
 
-def log_permission_change(action, target_user, *, actor=None, request=None, **details):
+def log_permission_change(action, target_user, actor=None, request=None, **details):
     """Enregistre un changement de permission ou d'identité dans le journal
     `PermissionAuditEntry`.
 
