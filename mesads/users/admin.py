@@ -12,7 +12,7 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from reversion.models import Revision
 
-from mesads.app.models import Notification
+from mesads.app.models import ADSManagerRequest, Notification
 from mesads.common.admin_filters import DateRangeFilter
 from mesads.vehicules_relais.models import Proprietaire
 
@@ -34,11 +34,13 @@ class ADSManagerRequestFilter(admin.SimpleListFilter):
     def queryset(self, request, queryset):
         if self.value() == "yes":
             return queryset.filter(
-                adsmanagerrequest__isnull=False,
+                ads_manager_requests__isnull=False,
+                ads_manager_requests__statut=ADSManagerRequest.ACCEPTE,
             )
         elif self.value() == "no":
-            return queryset.filter(
-                adsmanagerrequest__isnull=True,
+            # Complémentaire du filtre "yes" : aucun accès gestionnaire accepté.
+            return queryset.exclude(
+                ads_manager_requests__statut=ADSManagerRequest.ACCEPTE,
             )
 
 
@@ -140,6 +142,7 @@ class UserAdmin(BaseUserAdmin):
         "is_staff",
         "is_active",
         "proconnect_sub",
+        "proconnect_siret",
         "proconnect_link_allowed",
         "admin_roles_link",
         "ads_manager_request_link",
@@ -164,6 +167,7 @@ class UserAdmin(BaseUserAdmin):
         "audit_entries_link",
         "permission_audit_entries_link",
         "proconnect_sub",
+        "proconnect_siret",
     )
 
     search_fields = ("email",)
@@ -183,6 +187,15 @@ class UserAdmin(BaseUserAdmin):
                 PermissionAuditEntry.Action.PROCONNECT_LINK_ALLOWED
                 if obj.proconnect_link_allowed
                 else PermissionAuditEntry.Action.PROCONNECT_LINK_REVOKED,
+                obj,
+                actor=request.user,
+                request=request,
+            )
+        if change and "is_active" in form.changed_data:
+            log_permission_change(
+                PermissionAuditEntry.Action.USER_ACTIVATED
+                if obj.is_active
+                else PermissionAuditEntry.Action.USER_DEACTIVATED,
                 obj,
                 actor=request.user,
                 request=request,
@@ -213,11 +226,13 @@ class UserAdmin(BaseUserAdmin):
     def export_gestionnaire(self, request):
         """
         Vue qui renvoie le CSV des emails des Users reliés à un ADSManager
-        via un ADSManagerRequest(accepted=True).
+        via un ADSManagerRequest(statut=ADSManagerRequest.ACCEPTE).
         """
         qs = (
             self.get_queryset(request)
-            .filter(adsmanagerrequest__accepted=True, is_active=True)
+            .filter(
+                ads_manager_requests__statut=ADSManagerRequest.ACCEPTE, is_active=True
+            )
             .distinct()
             .values_list("email", flat=True)
         )
@@ -320,7 +335,7 @@ class UserAdmin(BaseUserAdmin):
         )
         return mark_safe(
             f'<a href="{ads_manager_request_link}">'
-            f"Voir les {obj.adsmanagerrequest_set.count()} "
+            f"Voir les {obj.ads_manager_requests.count()} "
             "requêtes</a>"
         )
 
@@ -385,9 +400,22 @@ class UserAdmin(BaseUserAdmin):
 class UserAuditEntryAdmin(admin.ModelAdmin):
     list_display = ("created_at", "user", "action", "ip", "short_body")
     list_filter = ("action", ("created_at", DateRangeFilter))
-    search_fields = ("ip", "body")
+    # user_email_det est une annotation ajoutée dans get_search_results.
+    search_fields = ("ip", "body", "user_email_det")
+    search_help_text = "Rechercher par IP, contenu ou email de l'utilisateur"
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
+
+    def get_search_results(self, request, queryset, search_term):
+        """The field User.email uses a non-deterministic collation, which makes
+        it impossible to perform a LIKE query on it.
+
+        By annotating the queryset with the email in a deterministic collation,
+        the default admin search can be used on it alongside ip and body.
+        """
+        if search_term:
+            queryset = queryset.annotate(user_email_det=Collate("user__email", "C"))
+        return super().get_search_results(request, queryset, search_term)
 
     def short_body(self, obj):
         return obj.body[:75] + "..." if len(obj.body) > 75 else obj.body
@@ -407,11 +435,29 @@ class UserAuditEntryAdmin(admin.ModelAdmin):
 @admin.register(PermissionAuditEntry)
 class PermissionAuditEntryAdmin(admin.ModelAdmin):
     list_display = ("created_at", "action", "target_user", "actor", "ip")
-    list_filter = ("action",)
+    list_filter = ("action", ("created_at", DateRangeFilter))
     list_select_related = ("target_user", "actor")
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
     raw_id_fields = ("target_user", "actor")
+    search_fields = ("target_user__email", "actor__email")
+    search_help_text = "Rechercher par email de l'utilisateur concerné ou de l'auteur"
+
+    def get_search_results(self, request, queryset, search_term):
+        """The field User.email uses a non-deterministic collation, which makes
+        it impossible to perform a LIKE query on it.
+
+        By overriding this method, we can specify the collation to use for the search.
+        """
+        if search_term:
+            queryset = queryset.annotate(
+                target_user_email_det=Collate("target_user__email", "C"),
+                actor_email_det=Collate("actor__email", "C"),
+            ).filter(
+                Q(target_user_email_det__icontains=search_term)
+                | Q(actor_email_det__icontains=search_term)
+            )
+        return queryset, False
 
     def has_add_permission(self, request):
         return False

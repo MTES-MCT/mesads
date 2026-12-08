@@ -689,6 +689,86 @@ class TestEdition(ClientTestCase):
         self.mock_validate_siren.assert_called_once_with("123456789")
 
 
+class TestHistorique(ClientTestCase):
+    def setUp(self):
+        super().setUp()
+
+        validate_siren_patcher = patch(
+            "mesads.app.forms.validate_siren",
+            return_value=None,
+        )
+        validate_siren_patcher.start()
+        self.addCleanup(validate_siren_patcher.stop)
+
+        self.entree = EntreeRegistreTransaction.objects.create(
+            ads=self.old_ads,
+            statut=EntreeRegistreTransaction.ENREGISTREE,
+            documents_complet=True,
+        )
+
+    def get_url(self, manager_id=None):
+        return reverse(
+            "app.transaction-historique",
+            kwargs={
+                "manager_id": manager_id or self.ads_manager.id,
+                "entree_id": self.entree.id,
+            },
+        )
+
+    def test_historique_vide(self):
+        response = self.client.get(self.get_url())
+        self.assertEqual(response.status_code, http.HTTPStatus.OK)
+        self.assertTemplateUsed(
+            response,
+            "pages/ads_register/registre_transactions/transaction_historique.html",
+        )
+        self.assertTemplateUsed(
+            response,
+            "pages/ads_register/registre_transactions/transaction_historique_empty.html",
+        )
+
+    def test_historique_apres_modification_et_archivage(self):
+        response = self.client.post(
+            reverse(
+                "app.transaction-edition",
+                kwargs={"manager_id": self.ads_manager.id, "entree_id": self.entree.id},
+            ),
+            data={
+                "ads": self.entree.ads.id,
+                "date_transaction": date.today(),
+                "montant_transaction": 8000,
+                "ancien_exploitant": "Jane taxi",
+                "nouvel_exploitant": "John taxi",
+                "siren_nouvel_exploitant": "123456789",
+                "action": "validate",
+            },
+        )
+        self.assertEqual(response.status_code, http.HTTPStatus.FOUND)
+
+        response = self.client.post(
+            reverse(
+                "app.transaction-archivage",
+                kwargs={"manager_id": self.ads_manager.id, "entree_id": self.entree.id},
+            )
+        )
+        self.assertEqual(response.status_code, http.HTTPStatus.FOUND)
+
+        # L'historique d'une entrée archivée reste consultable
+        response = self.client.get(self.get_url())
+        self.assertEqual(response.status_code, http.HTTPStatus.OK)
+        revisions = response.context["history"].get_revisions()
+        self.assertEqual(len(revisions), 2)
+        for revision, _ in revisions:
+            self.assertEqual(revision.user, self.user)
+        self.assertContains(response, "John taxi")
+        self.assertContains(response, "Archivée")
+
+    def test_mauvais_gestionnaire(self):
+        ADSManagerRequestFactory(user=self.user, ads_manager=self.other_manager)
+        response = self.client.get(self.get_url(self.other_manager.id))
+        self.assertEqual(response.status_code, http.HTTPStatus.NOT_FOUND)
+
+
 class TestCreation(ClientTestCase):
     def setUp(self):
         super().setUp()

@@ -26,7 +26,13 @@ class UserQuerySet(models.QuerySet):
         return (
             Q(is_staff=True)
             | Q(is_superuser=True)
-            | Q(Exists(ADSManagerRequest.objects.filter(user=user, accepted=True)))
+            | Q(
+                Exists(
+                    ADSManagerRequest.objects.filter(
+                        user=user, statut=ADSManagerRequest.ACCEPTE
+                    )
+                )
+            )
             | Q(
                 Exists(
                     DemandeAccesLectureSeule.objects.filter(
@@ -202,6 +208,68 @@ class PermissionAuditEntry(models.Model):
             "proconnect_linked",
             "Compte rattaché à ProConnect par email",
         )
+        ADS_MANAGER_GRANTED = (
+            "ads_manager_granted",
+            "Accès gestionnaire d'ADS accordé",
+        )
+        ADS_MANAGER_REFUSED = (
+            "ads_manager_refused",
+            "Accès gestionnaire d'ADS refusé",
+        )
+        ADS_MANAGER_REVOKED = (
+            "ads_manager_revoked",
+            "Accès gestionnaire d'ADS retiré",
+        )
+        ADS_MANAGER_EXPIRED = (
+            "ads_manager_expired",
+            "Accès gestionnaire d'ADS expiré",
+        )
+        ADS_MANAGER_RENEWED = (
+            "ads_manager_renewed",
+            "Accès gestionnaire d'ADS renouvelé",
+        )
+        PREFECTURE_MANAGER_GRANTED = (
+            "prefecture_manager_granted",
+            "Accès gestionnaire de préfecture accordé",
+        )
+        PREFECTURE_MANAGER_REFUSED = (
+            "prefecture_manager_refused",
+            "Accès gestionnaire de préfecture refusé",
+        )
+        PREFECTURE_MANAGER_REVOKED = (
+            "prefecture_manager_revoked",
+            "Accès gestionnaire de préfecture retiré",
+        )
+        PREFECTURE_MANAGER_EXPIRED = (
+            "prefecture_manager_expired",
+            "Accès gestionnaire de préfecture expiré",
+        )
+        PREFECTURE_MANAGER_RENEWED = (
+            "prefecture_manager_renewed",
+            "Accès gestionnaire de préfecture renouvelé",
+        )
+        READ_ONLY_GRANTED = (
+            "read_only_granted",
+            "Accès en lecture seule accordé",
+        )
+        READ_ONLY_REFUSED = (
+            "read_only_refused",
+            "Accès en lecture seule refusé",
+        )
+        READ_ONLY_REVOKED = (
+            "read_only_revoked",
+            "Accès en lecture seule retiré",
+        )
+        READ_ONLY_EXPIRED = (
+            "read_only_expired",
+            "Accès en lecture seule expiré",
+        )
+        READ_ONLY_RENEWED = (
+            "read_only_renewed",
+            "Accès en lecture seule renouvelé",
+        )
+        USER_ACTIVATED = ("user_activated", "Compte activé")
+        USER_DEACTIVATED = ("user_deactivated", "Compte désactivé")
 
     created_at = models.DateTimeField("Date", auto_now_add=True, db_index=True)
     action = models.CharField("Action", max_length=64, choices=Action.choices)

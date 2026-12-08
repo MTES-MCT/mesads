@@ -1,5 +1,7 @@
-from datetime import timedelta
+from collections import defaultdict
+from datetime import date, timedelta
 
+from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.contenttypes.models import ContentType
@@ -19,16 +21,18 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Cast, Coalesce, Now, Round
+from django.db.models.functions import Cast, Coalesce, Collate, Now, Round
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.safestring import mark_safe
 from django.utils.text import slugify
 from django.views.generic import CreateView, ListView, TemplateView, View
+from reversion.models import Version
 
 from mesads.app.forms import DemandeGestionPrefectureForm
 from mesads.common.mail import envoi_email
 from mesads.fradm.models import EPCI, Aeroport, Commune, Prefecture
+from mesads.users.models import User
 
 from ..models import (
     ADS,
@@ -37,10 +41,16 @@ from ..models import (
     ADSManagerRequest,
     ADSUpdateLog,
     DemandeGestionPrefecture,
+    EntreeRegistreTransaction,
+    InscriptionListeAttente,
 )
 from ..services.export import (
     get_ads_data_for_excel_export,
     get_gestionnaires_data_for_excel_export,
+)
+from ..services.permissions import (
+    log_demande_acces_change,
+    renouvelle_demande_acces,
 )
 from .export import ExcelExporter
 
@@ -112,7 +122,7 @@ class ADSManagerAdministratorListeGestionnaires(ADSManagerAdministratorMixin, Li
         nb_requests_subq = Subquery(
             ADSManagerRequest.objects.filter(
                 ads_manager=OuterRef("pk"),
-                accepted=True,
+                statut=ADSManagerRequest.ACCEPTE,
             )
             .values("ads_manager")
             .annotate(c=Count("pk"))
@@ -244,8 +254,15 @@ class ADSManagerAdministratorListeGestionnaires(ADSManagerAdministratorMixin, Li
             id=request.POST.get("ads_manager_id"),
             administrator=self.ads_manager_administrator,
         )
-        ADSManagerRequest.objects.create(
-            user=self.request.user, ads_manager=ads_manager, accepted=True
+        ads_manager_request = ADSManagerRequest.objects.create(
+            user=self.request.user,
+            ads_manager=ads_manager,
+            statut=ADSManagerRequest.ACCEPTE,
+            accepted_at=date.today(),
+            expire_at=date.today() + relativedelta(years=2),
+        )
+        log_demande_acces_change(
+            ads_manager_request, old_statut=None, actor=request.user, request=request
         )
         url_access = reverse(
             "app.ads-manager-admin.requests",
@@ -265,19 +282,124 @@ class ADSManagerAdministratorListeGestionnaires(ADSManagerAdministratorMixin, Li
         return self.get(request, *args, **kwargs)
 
 
+class ADSManagerRequestsChangeView(ADSManagerAdministratorMixin, View):
+    AUTORISER = "autoriser"
+    REFUSER = "refuser"
+    RENOUVELER = "renouveler"
+
+    actions = [AUTORISER, REFUSER, RENOUVELER]
+
+    def post(self, request, *args, **kwargs):
+        action = self.kwargs.get("action")
+        ads_manager_request: ADSManagerRequest = get_object_or_404(
+            ADSManagerRequest,
+            pk=self.kwargs.get("ads_manager_request_id"),
+            ads_manager__administrator=self.ads_manager_administrator,
+        )
+        if action not in self.actions:
+            raise SuspiciousOperation("Invalid action")
+
+        old_statut = ads_manager_request.statut
+
+        if action == self.AUTORISER:
+            if ads_manager_request.statut in [
+                ADSManagerRequest.EN_ATTENTE,
+                ADSManagerRequest.REFUSE,
+            ]:
+                ads_manager_request.accepte()
+                log_demande_acces_change(
+                    ads_manager_request,
+                    old_statut=old_statut,
+                    actor=request.user,
+                    request=request,
+                )
+                messages.success(
+                    self.request,
+                    "La demande a bien été acceptée.",
+                )
+                envoi_email(
+                    content_template_txt="pages/email_ads_manager_request_result_content.txt",
+                    content_template_mjml="pages/email_ads_manager_request_result_content.mjml",
+                    context={
+                        "request": request,
+                        "ads_manager_request": ads_manager_request,
+                    },
+                    destinataires=[ads_manager_request.user.email],
+                    sujet_template="pages/email_ads_manager_request_result_subject.txt",
+                )
+            else:
+                raise SuspiciousOperation("Invalid action")
+
+        if action == self.REFUSER:
+            ads_manager_request.refuse()
+            log_demande_acces_change(
+                ads_manager_request,
+                old_statut=old_statut,
+                actor=request.user,
+                request=request,
+            )
+            messages.success(
+                self.request,
+                "La demande a bien été refusée.",
+            )
+            envoi_email(
+                content_template_txt="pages/email_ads_manager_request_result_content.txt",
+                content_template_mjml="pages/email_ads_manager_request_result_content.mjml",
+                context={
+                    "request": request,
+                    "ads_manager_request": ads_manager_request,
+                },
+                destinataires=[ads_manager_request.user.email],
+                sujet_template="pages/email_ads_manager_request_result_subject.txt",
+            )
+        if action == self.RENOUVELER:
+            if not (
+                ads_manager_request.renouvelable
+                and ads_manager_request.demande_renouvellement
+            ):
+                raise SuspiciousOperation("Invalid action")
+            else:
+                renouvelle_demande_acces(
+                    ads_manager_request, actor=request.user, request=request
+                )
+                messages.success(
+                    self.request,
+                    "La demande a bien été renouvelée.",
+                )
+                envoi_email(
+                    content_template_txt="pages/email_ads_manager_request_confirmation_renouvellement.txt",
+                    content_template_mjml="pages/email_ads_manager_request_confirmation_renouvellement.mjml",
+                    context={
+                        "demande": ads_manager_request,
+                        "email_contact": settings.MESADS_CONTACT_EMAIL,
+                    },
+                    destinataires=[ads_manager_request.user.email],
+                    sujet=(
+                        "Mes ADS - Confirmation de renouvellement d'accès gestionnaire."
+                    ),
+                )
+        return redirect(
+            reverse(
+                "app.ads-manager-admin.requests",
+                kwargs={"prefecture_id": self.kwargs["prefecture_id"]},
+            )
+        )
+
+
 class ADSManagerAdminRequestsView(ADSManagerAdministratorMixin, TemplateView):
     """This view is used by ADSManagerAdministrators to validate
     ADSManagerRequests and list changes made by ADSManagers."""
 
     template_name = "pages/ads_register/ads_manager_admin_requests.html"
+    ATTENTE_RENOUVELLEMENT = ("attente_renouvellement", "En attente de renouvellement")
 
     def get_context_data(self, **kwargs):
         """
         Populate context with the list of ADSManagerRequest current user can accept.
         """
-        ctx = super().get_context_data(**kwargs)
-
-        query = (
+        context = super().get_context_data(**kwargs)
+        context["statuts"] = ADSManagerRequest.STATUTS + [self.ATTENTE_RENOUVELLEMENT]
+        qs = (
             ADSManagerRequest.objects.select_related(
                 "ads_manager",
                 "ads_manager__administrator",
@@ -290,57 +412,66 @@ class ADSManagerAdminRequestsView(ADSManagerAdministratorMixin, TemplateView):
             .filter(ads_manager__administrator=self.ads_manager_administrator)
         )
 
-        if self.request.GET.get("sort") == "name":
-            ctx["sort"] = "name"
-            ctx["ads_manager_requests"] = query.order_by(
-                "ads_manager__administrator",
-                "ads_manager__commune__libelle",
-                "ads_manager__epci__name",
-                "ads_manager__prefecture__libelle",
+        demande_id = self.request.GET.get("id", "").strip()
+        if demande_id.isdigit():
+            qs = qs.filter(pk=int(demande_id))
+            context["selected_id"] = demande_id
+
+        if self.request.GET.get("statut"):
+            if self.request.GET.get("statut") == self.ATTENTE_RENOUVELLEMENT[0]:
+                qs = qs.filter(demande_renouvellement=True)
+            else:
+                qs = qs.filter(statut=self.request.GET.get("statut"))
+            context["selected_statut"] = self.request.GET.get("statut")
+
+        if self.request.GET.get("search"):
+            context["search"] = self.request.GET.get("search")
+            content_type_commune = ContentType.objects.get_for_model(Commune)
+            content_type_prefecture = ContentType.objects.get_for_model(Prefecture)
+            content_type_epci = ContentType.objects.get_for_model(EPCI)
+            content_type_aeroport = ContentType.objects.get_for_model(Aeroport)
+
+            splitted_terms = self.request.GET.get("search").strip().split(" ")
+
+            communes = Commune.objects
+            prefectures = Prefecture.objects
+            epcis = EPCI.objects
+            aeroports = Aeroport.objects
+            users = User.objects
+
+            for term in splitted_terms:
+                communes = communes.filter(libelle__unaccent__icontains=term)
+                prefectures = prefectures.filter(libelle__unaccent__icontains=term)
+                epcis = epcis.filter(name__unaccent__icontains=term)
+                aeroports = aeroports.filter(name__unaccent__icontains=term)
+                users = users.annotate(collated_email=Collate(F("email"), "C")).filter(
+                    collated_email__icontains=term
+                )
+
+            qs = qs.filter(
+                Q(
+                    ads_manager__content_type=content_type_commune,
+                    ads_manager__object_id__in=communes.values("pk"),
+                )
+                | Q(
+                    ads_manager__content_type=content_type_prefecture,
+                    ads_manager__object_id__in=prefectures.values("pk"),
+                )
+                | Q(
+                    ads_manager__content_type=content_type_epci,
+                    ads_manager__object_id__in=epcis.values("pk"),
+                )
+                | Q(
+                    ads_manager__content_type=content_type_aeroport,
+                    ads_manager__object_id__in=aeroports.values("pk"),
+                )
+                | Q(user__in=users)
             )
-        else:
-            ctx["ads_manager_requests"] = query.order_by(
-                "ads_manager__administrator",
-                "-created_at",
-            )
-        return ctx
 
-    def post(self, request, **kwargs):
-        request_id = request.POST.get("request_id")
-        action = request.POST.get("action")
-
-        if action not in ("accept", "deny", "revoke", "authorize"):
-            raise SuspiciousOperation("Invalid action")
-
-        ads_manager_request = get_object_or_404(
-            ADSManagerRequest,
-            id=request_id,
-            ads_manager__administrator=self.ads_manager_administrator,
+        context["ads_manager_requests"] = qs.order_by(
+            "-created_at",
         )
-
-        if action == "accept" or action == "authorize":
-            ads_manager_request.accepted = True
-        else:
-            ads_manager_request.accepted = False
-        ads_manager_request.save()
-
-        # Send notification to user
-        envoi_email(
-            content_template_txt="pages/email_ads_manager_request_result_content.txt",
-            content_template_mjml="pages/email_ads_manager_request_result_content.mjml",
-            context={
-                "request": request,
-                "ads_manager_request": ads_manager_request,
-            },
-            destinataires=[ads_manager_request.user.email],
-            sujet_template="pages/email_ads_manager_request_result_subject.txt",
-        )
-        return redirect(
-            reverse(
-                "app.ads-manager-admin.requests",
-                kwargs={"prefecture_id": self.kwargs["prefecture_id"]},
-            )
-        )
+        return context
 
 
 class ADSManagerExportView(ExcelExporter, View):
@@ -405,78 +536,127 @@ class PrefectureExportView(ADSManagerAdministratorMixin, ExcelExporter, View):
         )
 
 
-class ADSManagerAdminUpdatesView(ADSManagerAdministratorMixin, TemplateView):
-    template_name = "pages/ads_register/ads_manager_admin_updates.html"
+def get_history_entries(model, objects):
+    """Retourne, pour chaque objet, la liste de ses modifications enregistrées
+    par django-reversion, de la plus récente à la plus ancienne.
+    """
+    history_entries = defaultdict(list)
+    versions = (
+        Version.objects.get_for_model(model)
+        .filter(object_id__in=[str(obj.pk) for obj in objects])
+        .select_related("revision__user")
+        .order_by("-revision__date_created")
+    )
+    for version in versions:
+        revision = version.revision
+        history_entries[int(version.object_id)].append(
+            {
+                "user_id": revision.user_id,
+                "user_email": revision.user.email if revision.user else None,
+                "modification_date": revision.date_created,
+            }
+        )
+    return history_entries
+
+
+class BaseAdminUpdatesView(ADSManagerAdministratorMixin, TemplateView):
+    """Liste les 100 derniers objets modifiés de la préfecture, avec pour chacun
+    l'historique de ses modifications enregistré par django-reversion.
+
+    Les sous-classes définissent `model`, `object_name` (clé de l'objet dans
+    chaque élément de `updates`) et implémentent `get_queryset()` et
+    `get_ads_manager()`.
+    """
+
+    model = None
+    object_name = None
+    limit = 100
+
+    def get_queryset(self):
+        raise NotImplementedError
+
+    def get_ads_manager(self, obj):
+        raise NotImplementedError
 
     def get_updates(self):
-        query = """
-            SELECT
-                ads.id,
-                ads.last_update,
-                ads.number,
-                adsmanager.id AS ads_manager_id,
-                CASE
-                    WHEN COUNT(revision.id) = 0 THEN NULL
-                    ELSE COALESCE(JSON_AGG(JSON_BUILD_OBJECT(
-                        'user_id', revision.user_id,
-                        'user_email', "user".email,
-                        'modification_date', revision.date_created
-                    ) ORDER BY revision.date_created DESC), '[]'::json)
-                END as updates,
-                %(extra_fields)s
-            FROM app_ads AS ads
-            LEFT JOIN app_adsmanager AS adsmanager
-                ON adsmanager.id = ads.ads_manager_id
-            LEFT JOIN app_adsmanageradministrator AS adsmanageradministrator
-                ON adsmanager.administrator_id = adsmanageradministrator.id
-            LEFT JOIN reversion_version AS version
-                ON (version.serialized_data::json -> 0 ->> 'model') = 'app.ads'
-                AND (version.serialized_data::json -> 0 ->> 'pk')::bigint = ads.id
-            LEFT JOIN reversion_revision AS revision
-                ON version.revision_id = revision.id
-            LEFT JOIN users_user AS "user"
-                ON "user".id = revision.user_id
-            WHERE
-                adsmanageradministrator.id = %%s
-            GROUP BY ads.id, adsmanager.id
-            ORDER BY ads.last_update DESC
-            LIMIT 100
-        """ % {
-            # The constructor of ADS retrieves the fields specified  in
-            # SMART_VALIDATION_WATCHED_FIELDS. If we didn't explicitly select
-            # them, the ORM would have to perform a lazy load for each object to
-            # read them.
-            "extra_fields": ", ".join(
-                ['"%s"' % key for key in ADS.SMART_VALIDATION_WATCHED_FIELDS.keys()]
-            )
-        }
-        ads_updated = list(
-            ADS.objects.raw(
-                query,
-                (self.ads_manager_administrator.id,),
-            )
-        )
-
-        ads_managers = {
-            obj.id: obj
-            for obj in ADSManager.objects.filter(
-                id__in=[row.ads_manager_id for row in ads_updated]
-            ).prefetch_related("content_type", "content_object")
-        }
-
+        objects = list(self.get_queryset()[: self.limit])
+        history_entries = get_history_entries(self.model, objects)
         return [
             {
-                "ads": row,
-                "ads_manager": ads_managers[row.ads_manager_id],
-                "history_entries": row.updates,
+                self.object_name: obj,
+                "ads_manager": self.get_ads_manager(obj),
+                "history_entries": history_entries[obj.pk],
             }
-            for row in ads_updated
+            for obj in objects
         ]
 
     def get_context_data(self, *args, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["updates"] = self.get_updates()
         return ctx
+
+
+class ADSManagerAdminUpdatesView(BaseAdminUpdatesView):
+    template_name = "pages/ads_register/ads_manager_admin_updates.html"
+    model = ADS
+    object_name = "ads"
+
+    def get_queryset(self):
+        return (
+            ADS.objects.filter(
+                ads_manager__administrator=self.ads_manager_administrator
+            )
+            .select_related("ads_manager__content_type")
+            .prefetch_related("ads_manager__content_object")
+            .order_by("-last_update")
+        )
+
+    def get_ads_manager(self, obj):
+        return obj.ads_manager
+
+
+class ADSManagerAdminListeAttenteUpdatesView(BaseAdminUpdatesView):
+    template_name = "pages/ads_register/ads_manager_admin_updates_liste_attente.html"
+    model = InscriptionListeAttente
+    object_name = "inscription"
+
+    def get_queryset(self):
+        # with_deleted : les inscriptions archivées font partie des modifications
+        # à afficher.
+        return (
+            InscriptionListeAttente.with_deleted.filter(
+                ads_manager__administrator=self.ads_manager_administrator
+            )
+            .select_related("ads_manager__content_type")
+            .prefetch_related("ads_manager__content_object")
+            .order_by("-derniere_maj")
+        )
+
+    def get_ads_manager(self, obj):
+        return obj.ads_manager
+
+
+class ADSManagerAdminRegistreTransactionsUpdatesView(BaseAdminUpdatesView):
+    template_name = (
+        "pages/ads_register/ads_manager_admin_updates_registre_transactions.html"
+    )
+    model = EntreeRegistreTransaction
+    object_name = "entree"
+
+    def get_queryset(self):
+        # with_deleted : les entrées archivées font partie des modifications
+        # à afficher.
+        return (
+            EntreeRegistreTransaction.with_deleted.filter(
+                ads__ads_manager__administrator=self.ads_manager_administrator
+            )
+            .select_related("ads__ads_manager__content_type")
+            .prefetch_related("ads__ads_manager__content_object")
+            .order_by("-derniere_maj")
+        )
+
+    def get_ads_manager(self, obj):
+        return obj.ads.ads_manager
 
 
 class DemandeGestionPrefectureView(CreateView):
@@ -512,3 +692,35 @@ class DemandeGestionPrefectureView(CreateView):
             destinataires=[settings.MESADS_CONTACT_EMAIL],
             sujet_template="demande_gestion_prefecture/email_demande_gestion_prefecture_subject.txt",
         )
+
+
+class RenouvellementDemandeGestionPrefecture(ADSManagerAdministratorMixin, View):
+    def post(self, request, *args, **kwargs):
+        demande_gestion_prefecture = get_object_or_404(
+            DemandeGestionPrefecture,
+            user=request.user,
+            administrator=self.ads_manager_administrator,
+            statut__in=[
+                DemandeGestionPrefecture.ACCEPTE,
+                DemandeGestionPrefecture.EXPIRE,
+            ],
+        )
+        if not demande_gestion_prefecture.renouvelable:
+            raise SuspiciousOperation("Demande non renouvelable")
+        envoi_email(
+            content_template_txt="demande_gestion_prefecture/email_demande_gestion_prefecture_demande_renouvellement.txt",
+            content_template_mjml="demande_gestion_prefecture/email_demande_gestion_prefecture_demande_renouvellement.mjml",
+            context={
+                "demande": demande_gestion_prefecture,
+                "base_url": settings.MESADS_BASE_URL,
+            },
+            destinataires=[settings.MESADS_CONTACT_EMAIL],
+            sujet="Mes ADS - Demande de renouvellement d'accès préfecture.",
+        )
+        demande_gestion_prefecture.demande_renouvellement = True
+        demande_gestion_prefecture.save()
+        messages.success(
+            self.request,
+            "Votre demande de renouvellement a bien été transmise à notre équipe",
+        )
+        return redirect("app.mes_acces")

@@ -7,6 +7,7 @@ from django.http import HttpResponse
 from reversion.admin import VersionAdmin
 
 from ..models import ADSManagerAdministrator, ADSManagerRequest
+from ..services.permissions import log_demande_acces_change
 
 
 class AdministratorSelectFilter(admin.SimpleListFilter):
@@ -35,30 +36,64 @@ class ADSManagerRequestAdmin(VersionAdmin):
         "created_at",
         "user",
         "administration",
-        "accepted",
+        "statut",
     )
     ordering = ("-created_at",)
     list_filter = (
-        "accepted",
+        "statut",
         "user__is_active",
         AdministratorSelectFilter,
     )
     search_fields = ("user__email",)
 
-    fields = (
-        "user",
-        "ads_manager",
-        "accepted",
-        "created_at",
-        "last_update_at",
-    )
+    actions = ["download_as_csv"]
 
     readonly_fields = (
         "created_at",
-        "last_update_at",
+        "accepted_at",
+        "last_renew",
+        "notified",
+        "demande_renouvellement",
     )
 
-    actions = ["download_as_csv"]
+    def save_model(self, request, obj, form, change):
+        old_statut = ADSManagerRequest.objects.get(pk=obj.pk).statut if change else None
+        if obj.statut != old_statut:
+            # Mêmes effets de bord que depuis l'espace préfecture : calcul de
+            # la date d'expiration, remise à zéro des indicateurs de
+            # renouvellement.
+            # Dans l'absolu, on n'est pas censé gérer les demandes gestionnaires
+            # depuis l'admin, c'est la responsabilité des prefectures
+            if obj.statut == ADSManagerRequest.ACCEPTE:
+                obj.accepte(commit=False)
+            elif obj.statut == ADSManagerRequest.REFUSE:
+                obj.refuse(commit=False)
+
+        super().save_model(request, obj, form, change)
+        log_demande_acces_change(
+            obj, old_statut=old_statut, actor=request.user, request=request
+        )
+
+    def delete_model(self, request, obj):
+        log_demande_acces_change(
+            obj,
+            old_statut=obj.statut,
+            deleted=True,
+            actor=request.user,
+            request=request,
+        )
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset.select_related("user", "ads_manager"):
+            log_demande_acces_change(
+                obj,
+                old_statut=obj.statut,
+                deleted=True,
+                actor=request.user,
+                request=request,
+            )
+        super().delete_queryset(request, queryset)
 
     def download_as_csv(self, request, queryset):
         response = HttpResponse(content_type="text/csv")
@@ -71,7 +106,7 @@ class ADSManagerRequestAdmin(VersionAdmin):
                 "Identifiant du gestionnaire ADS",
                 "Nom du gestionnaire",
                 "Statut de la demande",
-                "Dernière mise à jour",
+                "Date d'acceptation",
             ]
         )
         for obj in queryset:
@@ -81,10 +116,8 @@ class ADSManagerRequestAdmin(VersionAdmin):
                     obj.user.email,
                     obj.ads_manager.id,
                     obj.ads_manager.content_object.display_text(),
-                    {True: "Acceptée", False: "Rejetée", None: "Sans réponse"}[
-                        obj.accepted
-                    ],
-                    obj.last_update_at,
+                    obj.get_statut_display(),
+                    obj.accepted_at,
                 ]
             )
         return response

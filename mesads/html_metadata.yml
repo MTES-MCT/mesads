@@ -42,6 +42,10 @@ urls:
     title: "Plan du site - MesADS"
     description: "Plan du site MesADS"
 
+  app.mes_acces:
+    title: "Mes accès - MesADS"
+    description: "Mes accès - MesADS"
+
   ###
   ### Registration
   ###
@@ -66,6 +70,8 @@ urls:
   app.note-service:
     missing: true
 
+
+
   ###
   ### Registre ADS
   ###
@@ -86,6 +92,9 @@ urls:
     title: "Gestion et contrôle des accès des instructeurs ADS"
     description: "Gérez les demandes d'accès au registre ADS en acceptant ou refusant les instructeurs de votre département."
 
+  app.ads-manager-admin-request-change:
+    missing: true
+
   app.ads-manager-admin.demande_gestion_prefecture:
     title: "MesADS - Demande de gestion préfecture"
     description: "MesADS - Demandez l'accès à l'espace préfecture de votre département."
@@ -94,9 +103,24 @@ urls:
     title: "MesADS - Administrations de votre préfecture"
     description: "MesADS - Administrations de votre préfecture"
 
+  app.ads-manager-admin.renouvellement_demande_gestion:
+    missing: true
+
   app.ads-manager-admin.updates:
     title: "Les dernières modifications des ADS de votre préfecture"
     description: "Liste des dernières modifications apportées aux ADS de votre préfecture."
+
+  app.liste_attente_inscription_historique:
+    title: "Historique des modifications de l'inscription {{ inscription.numero }} - MesADS"
+    description: "Consultez le journal des modifications apportées à l'inscription {{ inscription.numero }} sur la liste d'attente de {{ ads_manager.content_object.display_fulltext }}."
+
+  app.ads-manager-admin.updates_registre_transactions:
+    title: "Les dernières modifications des registres des transactions de votre préfecture"
+    description: "Liste des dernières modifications apportées aux registres des transactions de votre préfecture."
+
+  app.ads-manager-admin.updates_liste_attente:
+    title: "Les dernières modifications des listes d'attente de votre préfecture"
+    description: "Liste des dernières modifications apportées aux inscriptions sur les listes d'attente de votre préfecture."
 
   app.ads-manager.detail:
     title: "{{ title }}"
@@ -110,6 +134,9 @@ urls:
     missing: true
 
   app.ads-manager.arrete.delete:
+    missing: true
+
+  app.ads-manager.renouvellement_demande_gestion:
     missing: true
 
   app.ads.create:
@@ -337,6 +364,10 @@ urls:
   app.transaction-edition:
     title: "Modification de l'entrée du registre - MesADS"
     description: "Modification de l'entrée du registre - MesADS"
+
+  app.transaction-historique:
+    title: "Historique des modifications de l'entrée du registre - MesADS"
+    description: "Consultez le journal des modifications apportées à l'entrée du registre des transactions de l'ADS {{ entree.ads.number }}."
 
   app.transaction-archivage:
     title: "Archivage de l'entrée du registre - MesADS"

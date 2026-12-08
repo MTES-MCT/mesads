@@ -31,12 +31,33 @@ url_prefectures = [
         # A GARDER
     ),
     path(
+        "espace-prefecture/<int:prefecture_id>/demandes-gestion/<int:ads_manager_request_id>/<str:action>/",
+        profil_required(is_staff, is_administrator)(
+            views.ADSManagerRequestsChangeView.as_view()
+        ),
+        name="app.ads-manager-admin-request-change",
+    ),
+    path(
         "espace-prefecture/<int:prefecture_id>/changements",
         profil_required(is_staff, is_administrator)(
             views.ADSManagerAdminUpdatesView.as_view()
         ),
         name="app.ads-manager-admin.updates",
         # A GARDER
+    ),
+    path(
+        "espace-prefecture/<int:prefecture_id>/changements/liste-attente",
+        profil_required(is_staff, is_administrator)(
+            views.ADSManagerAdminListeAttenteUpdatesView.as_view()
+        ),
+        name="app.ads-manager-admin.updates_liste_attente",
+    ),
+    path(
+        "espace-prefecture/<int:prefecture_id>/changements/registre-transactions",
+        profil_required(is_staff, is_administrator)(
+            views.ADSManagerAdminRegistreTransactionsUpdatesView.as_view()
+        ),
+        name="app.ads-manager-admin.updates_registre_transactions",
     ),
     path(
         "registre_ads/prefectures/<int:prefecture_id>/export",
@@ -51,6 +72,11 @@ url_prefectures = [
         login_required(views.DemandeGestionPrefectureView.as_view()),
         name="app.ads-manager-admin.demande_gestion_prefecture",
     ),
+    path(
+        "mes-acces/prefecture/<int:prefecture_id>/renouvellement",
+        login_required(views.RenouvellementDemandeGestionPrefecture.as_view()),
+        name="app.ads-manager-admin.renouvellement_demande_gestion",
+    ),
 ]
 
 url_gestionnaire = [
@@ -63,6 +89,11 @@ url_gestionnaire = [
         "registre_ads/demande_gestion_ads/",
         login_required(views.DemandeGestionADSView.as_view()),
         name="app.ads-manager.demande_gestion_ads",
+    ),
+    path(
+        "mes-acces/gestionnaire/<int:manager_id>/renouvellement",
+        login_required(views.RenouvellementADSManagerRequest.as_view()),
+        name="app.ads-manager.renouvellement_demande_gestion",
     ),
     path(
         "registre_ads/gestion/<int:manager_id>/",
@@ -226,6 +257,13 @@ url_gestionnaire = [
         name="app.transaction-edition",
     ),
     path(
+        "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/historique",
+        profil_required(is_staff, is_administrator, is_manager)(
+            views.TransactionHistoriqueView.as_view()
+        ),
+        name="app.transaction-historique",
+    ),
+    path(
         "registre_ads/gestion/<int:manager_id>/registre-transactions/<int:entree_id>/archivage",
         profil_required(is_staff, is_administrator, is_manager)(
             views.ArchivageTransactionDeleteView.as_view()
@@ -311,6 +349,13 @@ url_liste_attente = [
             views.ModificationInscriptionListeAttenteView.as_view()
         ),
         name="app.liste_attente_inscription_update",
+    ),
+    path(
+        "liste_attente/<int:manager_id>/<int:inscription_id>/historique/",
+        profil_required(is_staff, is_administrator, is_manager)(
+            views.InscriptionListeAttenteHistoryView.as_view()
+        ),
+        name="app.liste_attente_inscription_historique",
     ),
     path(
         "liste_attente/<int:manager_id>/archivage/<int:inscription_id>/",
@@ -437,6 +482,11 @@ url_public = [
         "registres-transactions/<int:manager_id>/",
         views.RegistreTransactionsPublicView.as_view(),
         name="app.registre-transactions-public",
+    ),
+    path(
+        "mes-acces/",
+        login_required(views.PermissionsUserListView.as_view()),
+        name="app.mes_acces",
     ),
 ]
 

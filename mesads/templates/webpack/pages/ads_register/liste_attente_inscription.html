@@ -23,6 +23,18 @@
     </h1>
 
     <h2>{{ads_manager.content_object.display_text|capfirst}}</h2>
+
+    {% if object %}
+      <p>
+        <a
+          class="fr-link fr-icon-arrow-right-line fr-link--icon-right"
+          href="{% url 'app.liste_attente_inscription_historique' manager_id=ads_manager.id inscription_id=object.id %}"
+        >
+          <span class="fr-icon-draft-line" aria-hidden="true"></span>
+          Voir l'historique des modifications
+        </a>
+      </p>
+    {% endif %}
   </div>
 
   {% if inscriptions_dupliquees %}

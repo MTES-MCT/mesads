@@ -7,6 +7,7 @@ from datetime import date, datetime
 
 import requests
 import reversion
+from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
@@ -215,34 +216,6 @@ class ADSManagerDecree(models.Model):
         return get_decree_filename(instance, filename)
 
 
-@reversion.register
-class ADSManagerRequest(models.Model):
-    """User request to become ADSManager. Has to be accepted by the
-    administrator (ie. the prefecture) of the ADSManager.
-    """
-
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=False, blank=False
-    )
-    ads_manager = models.ForeignKey(
-        ADSManager,
-        on_delete=models.CASCADE,
-        null=False,
-        blank=False,
-    )
-    created_at = models.DateTimeField(auto_now_add=True, null=False)
-    last_update_at = models.DateTimeField(auto_now=True, null=True)
-    accepted = models.BooleanField(null=True, default=None)
-
-    class Meta:
-        unique_together = (("user", "ads_manager"),)
-        verbose_name = "Demande pour devenir gestionnaire ADS"
-        verbose_name_plural = "Demandes pour devenir gestionnaire ADS"
-
-    def __str__(self):
-        return f"Requete de {self.user} pour être administrateur de {self.ads_manager}"
-
-
 class ADSManagerAdministrator(models.Model):
     """Administrator with the ability to manage users of ADSManager.
 
@@ -294,8 +267,14 @@ class DemandeAcces(models.Model):
     EN_ATTENTE = "EN_ATTENTE"
     ACCEPTE = "ACCEPTE"
     REFUSE = "REFUSE"
+    EXPIRE = "EXPIRE"
 
-    STATUTS = [(EN_ATTENTE, "En attente"), (ACCEPTE, "Acceptée"), (REFUSE, "Refusée")]
+    STATUTS = [
+        (EN_ATTENTE, "En attente"),
+        (ACCEPTE, "Acceptée"),
+        (REFUSE, "Refusée"),
+        (EXPIRE, "Expirée"),
+    ]
     statut = models.CharField(
         choices=STATUTS,
         default=EN_ATTENTE,
@@ -303,11 +282,141 @@ class DemandeAcces(models.Model):
         verbose_name="Statut de la demande",
     )
 
-    accepted_at = models.DateField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True, null=False)
+    accepted_at = models.DateField(
+        null=True, blank=True, verbose_name="Date initiale d'acceptation"
+    )
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        null=False,
+        verbose_name="Date initiale de création de la demande",
+    )
+    expire_at = models.DateField(
+        null=True, blank=True, default=None, verbose_name="Date d'expiration"
+    )
+    last_renew = models.DateField(
+        null=True,
+        blank=True,
+        default=None,
+        verbose_name="Date du dernier renouvellement",
+    )
+    notified = models.BooleanField(
+        default=False,
+        verbose_name=(
+            "Utilisateur notifié de l'expiration prochaine de ses droits d'accès"
+        ),
+    )
+    demande_renouvellement = models.BooleanField(
+        default=False,
+        verbose_name="L'utilisateur a envoyé une demande de renouvellement",
+    )
 
     class Meta:
         abstract = True
+
+    def accepte(self, commit=True):
+        self.statut = self.ACCEPTE
+        self.accepted_at = date.today()
+        self.expire_at = self.accepted_at + relativedelta(years=2)
+        self.last_renew = None
+        self.notified = False
+        self.demande_renouvellement = False
+        if not commit:
+            return
+        self.save(
+            update_fields=[
+                "statut",
+                "accepted_at",
+                "expire_at",
+                "last_renew",
+                "notified",
+                "demande_renouvellement",
+            ]
+        )
+
+    def refuse(self, commit=True):
+        self.statut = self.REFUSE
+        self.accepted_at = None
+        self.expire_at = None
+        self.last_renew = None
+        self.notified = False
+        self.demande_renouvellement = False
+        if not commit:
+            return
+        self.save(
+            update_fields=[
+                "statut",
+                "accepted_at",
+                "expire_at",
+                "last_renew",
+                "notified",
+                "demande_renouvellement",
+            ]
+        )
+
+    def renouvelle(self):
+        self.statut = self.ACCEPTE
+        self.last_renew = date.today()
+        self.expire_at = max(self.last_renew, self.expire_at) + relativedelta(years=2)
+        self.notified = False
+        self.demande_renouvellement = False
+        self.save(
+            update_fields=[
+                "statut",
+                "expire_at",
+                "last_renew",
+                "notified",
+                "demande_renouvellement",
+            ]
+        )
+
+    @property
+    def renouvelable(self):
+        if self.statut not in [self.ACCEPTE, self.EXPIRE]:
+            return False
+        if self.statut == self.EXPIRE:
+            return True
+        today = date.today()
+        if self.expire_at and today <= self.expire_at < today + relativedelta(months=1):
+            return True
+        return False
+
+    @property
+    def is_expired(self):
+        return self.statut == self.EXPIRE
+
+    @property
+    def is_accepted(self):
+        return self.statut == self.ACCEPTE
+
+
+@reversion.register
+class ADSManagerRequest(DemandeAcces):
+    """User request to become ADSManager. Has to be accepted by the
+    administrator (ie. the prefecture) of the ADSManager.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        null=False,
+        blank=False,
+        related_name="ads_manager_requests",
+    )
+    ads_manager = models.ForeignKey(
+        ADSManager,
+        on_delete=models.CASCADE,
+        null=False,
+        blank=False,
+        related_name="ads_manager_requests",
+    )
+
+    class Meta:
+        unique_together = (("user", "ads_manager"),)
+        verbose_name = "Demande pour devenir gestionnaire ADS"
+        verbose_name_plural = "Demandes pour devenir gestionnaire ADS"
+
+    def __str__(self):
+        return f"Requete de {self.user} pour être administrateur de {self.ads_manager}"
 
 
 @reversion.register
@@ -1546,6 +1655,15 @@ class InscriptionListeAttente(CharFieldsStripperMixin, SoftDeleteMixin):
 class EntreeRegistreTransaction(CharFieldsStripperMixin, SoftDeleteMixin):
     creation_date = models.DateTimeField(
         auto_now_add=True, null=False, verbose_name="Date de création de l'entrée"
+    )
+
+    derniere_maj = models.DateTimeField(
+        auto_now=True,
+        verbose_name="Date de la dernière mise à jour de l'entrée",
+        help_text=(
+            "Cette date est mise à jour automatiquement à chaque fois "
+            "que l'entrée du registre est modifiée."
+        ),
     )
 
     ads = models.ForeignKey(

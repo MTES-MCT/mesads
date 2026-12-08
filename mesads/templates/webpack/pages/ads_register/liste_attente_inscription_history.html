@@ -1,0 +1,32 @@
+{% extends "base_container.html" %}
+
+{% block breadcrumb %}
+  <li>
+    <a class="fr-breadcrumb__link" href="{% url 'app.homepage' %}">Accueil</a>
+  </li>
+  <li>
+    <a class="fr-breadcrumb__link"
+      href="{% url 'app.liste_attente' manager_id=ads_manager.id %}">
+      Liste d'attente {{ ads_manager.content_object.display_text }}
+    </a>
+  </li>
+  {% if not inscription.deleted_at %}
+    <li>
+      <a class="fr-breadcrumb__link"
+        href="{% url 'app.liste_attente_inscription_update' manager_id=ads_manager.id inscription_id=inscription.id %}">
+        Inscription n°{{ inscription.numero }}
+      </a>
+    </li>
+  {% endif %}
+  <li>
+    <a class="fr-breadcrumb__link" aria-current="page">Historique des modifications</a>
+  </li>
+{% endblock %}
+
+{% block body-content %}
+  <p class="fr-text--lead">
+    Inscription n°{{ inscription.numero }} — {{ inscription.nom }} {{ inscription.prenom }}
+    {% if inscription.deleted_at %}<span class="fr-badge fr-badge--sm">Archivée</span>{% endif %}
+  </p>
+  {% include "history.html" with empty_template="pages/ads_register/liste_attente_inscription_history_empty.html" %}
+{% endblock body-content %}
