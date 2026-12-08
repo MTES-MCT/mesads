@@ -1,5 +1,6 @@
 from mesads.users.unittest import ClientTestCase as BaseClientTestCase
 
+from .tests.factories import EPCIFactory, CommuneFactory, PrefectureFactory
 from .models import EPCI, Commune, Prefecture
 
 
@@ -43,7 +44,7 @@ class ClientTestCase(BaseClientTestCase):
         self.fixtures_prefectures = []
 
         for insee, departement, libelle in self.COMMUNES:
-            obj = Commune.objects.create(
+            obj = CommuneFactory(
                 type_commune="COM",
                 insee=insee,
                 departement=departement,
@@ -52,9 +53,9 @@ class ClientTestCase(BaseClientTestCase):
             self.fixtures_communes.append(obj)
 
         for siren, departement, name in self.EPCI:
-            obj = EPCI.objects.create(siren=siren, departement=departement, name=name)
+            obj = EPCIFactory(siren=siren, departement=departement, name=name)
             self.fixtures_epci.append(obj)
 
         for numero, libelle in self.PREFECTURES:
-            obj = Prefecture.objects.create(numero=numero, libelle=libelle)
+            obj = PrefectureFactory(numero=numero, libelle=libelle)
             self.fixtures_prefectures.append(obj)
