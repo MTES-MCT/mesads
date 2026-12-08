@@ -114,6 +114,10 @@ urls:
     title: "Historique des modifications de l'inscription {{ inscription.numero }} - MesADS"
     description: "Consultez le journal des modifications apportées à l'inscription {{ inscription.numero }} sur la liste d'attente de {{ ads_manager.content_object.display_fulltext }}."
 
+  app.liste_attente_inscription_consultation:
+    title: "Consultation de l'inscription {{ inscription.numero }} - MesADS"
+    description: "Consultez en lecture seule l'inscription {{ inscription.numero }} sur la liste d'attente de {{ ads_manager.content_object.display_fulltext }}."
+
   app.ads-manager-admin.updates_registre_transactions:
     title: "Les dernières modifications des registres des transactions de votre préfecture"
     description: "Liste des dernières modifications apportées aux registres des transactions de votre préfecture."
@@ -174,6 +178,10 @@ urls:
   app.ads.history:
     title: "Historique des modifications de l'ADS {{ ads.number }} - MesADS"
     description: "Consultez le journal des modifications apportées à l'ADS {{ ads.number }} de {{ ads_manager.content_object.display_fulltext }}."
+
+  app.ads-manager.consultation-ads:
+    title: "Consultation de l'ADS {{ ads.number }} - MesADS"
+    description: "Consultez en lecture seule les informations de l'ADS {{ ads.number }} de {{ ads_manager.content_object.display_fulltext }}."
 
 
   ###
@@ -368,6 +376,10 @@ urls:
   app.transaction-historique:
     title: "Historique des modifications de l'entrée du registre - MesADS"
     description: "Consultez le journal des modifications apportées à l'entrée du registre des transactions de l'ADS {{ entree.ads.number }}."
+
+  app.transaction-consultation:
+    title: "Consultation de l'entrée du registre - MesADS"
+    description: "Consultez en lecture seule l'entrée du registre des transactions de l'ADS {{ entree.ads.number }}."
 
   app.transaction-archivage:
     title: "Archivage de l'entrée du registre - MesADS"

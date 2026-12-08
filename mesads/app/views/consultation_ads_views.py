@@ -22,7 +22,13 @@ from django.views.generic import DetailView, ListView, View
 from weasyprint import CSS, HTML
 
 from mesads.app.forms import ConsultationADSForm
-from mesads.app.models import ADS, ADSUpdateLog
+from mesads.app.models import (
+    ADS,
+    ADSUpdateLog,
+    EntreeRegistreTransaction,
+    InscriptionListeAttente,
+)
+from mesads.common.context_mixins import ADSManagerMixin
 from mesads.fradm.models import EPCI, Aeroport, Commune, Prefecture
 
 
@@ -167,6 +173,45 @@ class ConsultationADSView(DetailView):
     template_name = "pages/ads_register/consultation_ads/consultation_ads.html"
     model = ADS
     pk_url_kwarg = "ads_id"
+
+
+class ConsultationADSPrefectureView(ADSManagerMixin, DetailView):
+    template_name = (
+        "pages/ads_register/consultation_ads/consultation_ads_prefecture.html"
+    )
+    model = ADS
+    pk_url_kwarg = "ads_id"
+
+    def get_queryset(self):
+        return ADS.objects.filter(ads_manager=self.ads_manager)
+
+
+class ConsultationInscriptionListeAttenteView(ADSManagerMixin, DetailView):
+    template_name = (
+        "pages/ads_register/consultation_ads/"
+        "consultation_inscription_liste_attente.html"
+    )
+    model = InscriptionListeAttente
+    pk_url_kwarg = "inscription_id"
+    context_object_name = "inscription"
+
+    def get_queryset(self):
+        return InscriptionListeAttente.objects.filter(ads_manager=self.ads_manager)
+
+
+class ConsultationEntreeRegistreTransactionView(ADSManagerMixin, DetailView):
+    template_name = (
+        "pages/ads_register/consultation_ads/"
+        "consultation_entree_registre_transaction.html"
+    )
+    model = EntreeRegistreTransaction
+    pk_url_kwarg = "entree_id"
+    context_object_name = "entree"
+
+    def get_queryset(self):
+        return EntreeRegistreTransaction.objects.filter(
+            ads__ads_manager=self.ads_manager
+        ).select_related("ads")
 
 
 class ExportADSPDFView(View):
