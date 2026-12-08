@@ -38,8 +38,9 @@ class ADSManagerRequestFilter(admin.SimpleListFilter):
                 ads_manager_requests__statut=ADSManagerRequest.ACCEPTE,
             )
         elif self.value() == "no":
-            return queryset.filter(
-                ads_amanger_requests__isnull=True,
+            # Complémentaire du filtre "yes" : aucun accès gestionnaire accepté.
+            return queryset.exclude(
+                ads_manager_requests__statut=ADSManagerRequest.ACCEPTE,
             )
 
 

@@ -178,6 +178,71 @@ def test_admin_bulk_delete_ads_manager_requests(admin_client, user_factory):
         assert entries_for(obj.user) == [Action.ADS_MANAGER_REVOKED]
 
 
+def test_admin_accept_ads_manager_request_sets_expiration(
+    admin_client, user_factory, mailoutbox
+):
+    ads_manager_request = ADSManagerRequestFactory(
+        user=user_factory(),
+        statut=ADSManagerRequest.EN_ATTENTE,
+        notified=True,
+        demande_renouvellement=True,
+    )
+
+    response = admin_client.post(
+        reverse("admin:app_adsmanagerrequest_change", args=[ads_manager_request.pk]),
+        ads_manager_request_form_data(ads_manager_request, ADSManagerRequest.ACCEPTE),
+    )
+
+    assert response.status_code == 302
+    ads_manager_request.refresh_from_db()
+    assert ads_manager_request.accepted_at == date.today()
+    assert ads_manager_request.expire_at == date.today() + relativedelta(years=2)
+    assert not ads_manager_request.notified
+    assert not ads_manager_request.demande_renouvellement
+
+
+def test_admin_add_accepted_ads_manager_request_sets_expiration(
+    admin_client, user_factory, mailoutbox
+):
+    user = user_factory()
+
+    admin_client.post(
+        reverse("admin:app_adsmanagerrequest_add"),
+        {
+            "user": user.pk,
+            "ads_manager": ADSManagerFactory().pk,
+            "statut": ADSManagerRequest.ACCEPTE,
+        },
+    )
+
+    created = ADSManagerRequest.objects.get(user=user)
+    assert created.expire_at == date.today() + relativedelta(years=2)
+
+
+def test_admin_refuse_ads_manager_request_resets_fields(
+    admin_client, user_factory, mailoutbox
+):
+    ads_manager_request = ADSManagerRequestFactory(
+        user=user_factory(),
+        statut=ADSManagerRequest.ACCEPTE,
+        accepted_at=date.today(),
+        expire_at=date.today() + timedelta(days=10),
+        notified=True,
+    )
+
+    admin_client.post(
+        reverse("admin:app_adsmanagerrequest_change", args=[ads_manager_request.pk]),
+        ads_manager_request_form_data(ads_manager_request, ADSManagerRequest.REFUSE),
+    )
+
+    ads_manager_request.refresh_from_db()
+    assert ads_manager_request.statut == ADSManagerRequest.REFUSE
+    assert ads_manager_request.accepted_at is None
+    assert ads_manager_request.expire_at is None
+    assert not ads_manager_request.notified
+    assert len(mailoutbox) == 0
+
+
 # ---------------------------------------------------------------------------
 # DemandeGestionPrefecture
 # ---------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import pytest
 from django.urls import reverse
 
+from mesads.app.models import ADSManagerRequest
 from mesads.users.models import PermissionAuditEntry, UserAuditEntry
 
 
@@ -219,3 +220,26 @@ def test_admin_logs_is_active_change(
     entry = PermissionAuditEntry.objects.get(target_user=target)
     assert entry.action == expected
     assert entry.actor.email == "admin@example.com"
+
+
+@pytest.mark.django_db
+def test_user_admin_ads_manager_request_filter(
+    admin_client, user_factory, ads_manager_request_factory, ads_manager
+):
+    accepted = user_factory(email="accepted@example.com")
+    refused = user_factory(email="refused@example.com")
+    without = user_factory(email="without@example.com")
+    ads_manager_request_factory(accepted, ads_manager, statut=ADSManagerRequest.ACCEPTE)
+    ads_manager_request_factory(refused, ads_manager, statut=ADSManagerRequest.REFUSE)
+
+    url = reverse("admin:users_user_changelist")
+
+    response = admin_client.get(url, {"with_adsmanagerrequest": "yes"})
+    assert response.status_code == 200
+    assert set(response.context["cl"].result_list) == {accepted}
+
+    response = admin_client.get(url, {"with_adsmanagerrequest": "no"})
+    assert response.status_code == 200
+    results = set(response.context["cl"].result_list)
+    assert accepted not in results
+    assert {refused, without} <= results

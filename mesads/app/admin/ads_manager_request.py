@@ -48,8 +48,27 @@ class ADSManagerRequestAdmin(VersionAdmin):
 
     actions = ["download_as_csv"]
 
+    readonly_fields = (
+        "created_at",
+        "accepted_at",
+        "last_renew",
+        "notified",
+        "demande_renouvellement",
+    )
+
     def save_model(self, request, obj, form, change):
         old_statut = ADSManagerRequest.objects.get(pk=obj.pk).statut if change else None
+        if obj.statut != old_statut:
+            # Mêmes effets de bord que depuis l'espace préfecture : calcul de
+            # la date d'expiration, remise à zéro des indicateurs de
+            # renouvellement.
+            # Dans l'absolu, on n'est pas censé gérer les demandes gestionnaires
+            # depuis l'admin, c'est la responsabilité des prefectures
+            if obj.statut == ADSManagerRequest.ACCEPTE:
+                obj.accepte(commit=False)
+            elif obj.statut == ADSManagerRequest.REFUSE:
+                obj.refuse(commit=False)
+
         super().save_model(request, obj, form, change)
         log_demande_acces_change(
             obj, old_statut=old_statut, actor=request.user, request=request

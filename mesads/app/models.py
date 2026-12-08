@@ -333,13 +333,15 @@ class DemandeAcces(models.Model):
             ]
         )
 
-    def refuse(self):
+    def refuse(self, commit=True):
         self.statut = self.REFUSE
         self.accepted_at = None
         self.expire_at = None
         self.last_renew = None
         self.notified = False
         self.demande_renouvellement = False
+        if not commit:
+            return
         self.save(
             update_fields=[
                 "statut",
