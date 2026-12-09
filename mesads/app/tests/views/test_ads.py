@@ -3,7 +3,6 @@ from datetime import date
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db.models import Q
 
 from mesads.app.models import (
     ADS,
@@ -16,38 +15,41 @@ from mesads.app.models import (
     DemandeGestionPrefecture,
     Notification,
 )
-from mesads.fradm.models import EPCI, Commune
+from mesads.fradm.models import Commune
+from mesads.fradm.tests.factories import CommuneFactory
 from mesads.unittest import ClientTestCase
+
+from ..factories import ADSFactory
 
 
 class TestADSView(ClientTestCase):
     def setUp(self):
         super().setUp()
         self.ads = ADS.objects.create(
-            number="12346", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="12346", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
     def test_permissions(self):
         for client_name, client, expected_status in (
             ("anonymous", self.anonymous_client, 404),
             ("auth", self.auth_client, 404),
-            ("ads_manager 35", self.ads_manager_city35_client, 200),
+            ("ads_manager 35", self.client_gestionnaire, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
                 resp = client.get(
-                    f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}"
+                    f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}"
                 )
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_get_404(self):
-        resp = self.ads_manager_city35_client.get(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/999"
+        resp = self.client_gestionnaire.get(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/999"
         )
         self.assertEqual(resp.status_code, 404)
 
     def test_update(self):
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -66,7 +68,7 @@ class TestADSView(ClientTestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(
             resp.url,
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
         )
         self.ads.refresh_from_db()
         self.assertEqual(self.ads.owner_name, "Jean-Jacques Goldman")
@@ -86,8 +88,8 @@ class TestADSView(ClientTestCase):
             ads_created_or_updated=True,
         )
 
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -108,8 +110,8 @@ class TestADSView(ClientTestCase):
 
     def test_update_invalid_ads_users_formset(self):
         """Missing INITIAL_FORMS, MIN_NUM_FORMS and MAX_NUM_FORMS."""
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -128,8 +130,8 @@ class TestADSView(ClientTestCase):
 
     def test_update_invalid_ads_legal_files_formset(self):
         """Missing INITIAL_FORMS, MIN_NUM_FORMS and MAX_NUM_FORMS."""
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -161,8 +163,8 @@ class TestADSView(ClientTestCase):
         self.assertEqual(self.ads.adsuser_set.count(), 1)
         self.assertEqual(self.ads.adslegalfile_set.count(), 1)
 
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -173,7 +175,7 @@ class TestADSView(ClientTestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(
             resp.url,
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
         )
         self.ads.refresh_from_db()
         self.assertEqual(self.ads.owner_name, "Jean-Jacques Goldman")
@@ -183,10 +185,10 @@ class TestADSView(ClientTestCase):
     def test_update_duplicate(self):
         """Update ADS with the id of another ADS."""
         other_ads = ADS.objects.create(
-            number="xxx", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="xxx", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": other_ads.number,
                 "certify": "true",
@@ -208,8 +210,8 @@ class TestADSView(ClientTestCase):
 
     def test_strip_ads_charfields(self):
         """Empty string fields should be stripped automatically."""
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -232,8 +234,8 @@ class TestADSView(ClientTestCase):
         self.assertEqual(self.ads.owner_email, "")  # dash should be removed
 
     def test_update_creation_after_attribution(self):
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.number,
                 "certify": "true",
@@ -266,8 +268,8 @@ class TestADSView(ClientTestCase):
             ads=self.ads, status="autre", name="Paul", siret="12312312312312"
         )
 
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -305,8 +307,8 @@ class TestADSView(ClientTestCase):
             ads=self.ads, status="salarie", license_number="yyy"
         )
 
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -347,8 +349,8 @@ class TestADSView(ClientTestCase):
         )
 
         # Fields should be changed during this POST, since the values are not empty
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -374,8 +376,8 @@ class TestADSView(ClientTestCase):
         self.assertEqual(ads_user.siret, "12312312312312")
 
         # However now they should be stripped
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -415,8 +417,8 @@ class TestADSView(ClientTestCase):
             content=(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"),
             content_type="image/png",
         )
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -443,8 +445,8 @@ class TestADSView(ClientTestCase):
             ads=self.ads, status="autre", name="Paul", siret="12312312312312"
         )
 
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -469,21 +471,19 @@ class TestADSView(ClientTestCase):
         self.assertEqual(ADSUser.objects.count(), 0)
 
     def test_update_epci_commune(self):
-        # ADSManager related to the first EPCI in database
-        epci_ads_manager = EPCI.objects.filter(departement="01")[0].ads_managers.get()
-        epci_ads = ADS.objects.create(
-            number="12346", ads_manager=epci_ads_manager, ads_in_use=True
+        epci_ads = ADSFactory(
+            number="12346", ads_manager=self.ads_manager_epci, ads_in_use=True
         )
         ADSManagerRequest.objects.create(
-            user=self.ads_manager_city35_user,
-            ads_manager=epci_ads_manager,
+            user=self.user_gestionnaire,
+            ads_manager=self.ads_manager_epci,
             statut=ADSManagerRequest.ACCEPTE,
         )
 
         # Error, the commune doesn't belong to the same departement than the EPCI
-        invalid_commune = Commune.objects.filter(~Q(departement="01")).first()
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{epci_ads_manager.id}/ads/{epci_ads.id}",
+        invalid_commune = CommuneFactory(departement="02")
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_epci.id}/ads/{epci_ads.id}",
             {
                 "number": epci_ads.id,
                 "certify": "true",
@@ -505,9 +505,9 @@ class TestADSView(ClientTestCase):
             resp.context["form"].errors["epci_commune"][0],
         )
 
-        valid_commune = Commune.objects.filter(departement="01").first()
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{epci_ads_manager.id}/ads/{epci_ads.id}",
+        valid_commune = self.commune
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_epci.id}/ads/{epci_ads.id}",
             {
                 "number": epci_ads.id,
                 "certify": "true",
@@ -529,8 +529,8 @@ class TestADSView(ClientTestCase):
         self.assertEqual(epci_ads.epci_commune, valid_commune)
 
     def test_create_ads_user_invalid_siret(self):
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}",
             {
                 "number": self.ads.id,
                 "certify": "true",
@@ -581,34 +581,34 @@ class TestADSDeleteView(ClientTestCase):
     def setUp(self):
         super().setUp()
         self.ads = ADS.objects.create(
-            id="12346", ads_manager=self.ads_manager_city35, ads_in_use=True
+            id="12346", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
     def test_permissions(self):
         for client_name, client, expected_status in (
             ("anonymous", self.anonymous_client, 404),
             ("auth", self.auth_client, 404),
-            ("ads_manager 35", self.ads_manager_city35_client, 200),
+            ("ads_manager 35", self.client_gestionnaire, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
                 resp = client.get(
-                    f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}/delete"
+                    f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}/delete"
                 )
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_get_404(self):
-        resp = self.ads_manager_city35_client.get(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/999/delete"
+        resp = self.client_gestionnaire.get(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/999/delete"
         )
         self.assertEqual(resp.status_code, 404)
 
     def test_delete(self):
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}/delete",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}/delete",
         )
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(
-            resp.url, f"/registre_ads/gestion/{self.ads_manager_city35.id}/"
+            resp.url, f"/registre_ads/gestion/{self.ads_manager_commune.id}/"
         )
 
         self.assertEqual(ADS.objects.filter(id=self.ads.id).count(), 0)
@@ -620,26 +620,26 @@ class TestADSCreateView(ClientTestCase):
         for client_name, client, expected_status in (
             ("anonymous", self.anonymous_client, 404),
             ("auth", self.auth_client, 404),
-            ("ads_manager 35", self.ads_manager_city35_client, 200),
+            ("ads_manager 35", self.client_gestionnaire, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
                 resp = client.get(
-                    f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/"
+                    f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/"
                 )
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_create_invalid(self):
         """It is impossible to create an ADS if the flag no_ads_declared is set."""
-        self.ads_manager_city35.no_ads_declared = True
-        self.ads_manager_city35.save()
-        resp = self.ads_manager_city35_client.get(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/"
+        self.ads_manager_commune.no_ads_declared = True
+        self.ads_manager_commune.save()
+        resp = self.client_gestionnaire.get(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/"
         )
         self.assertEqual(resp.status_code, 404)
 
     def test_create(self):
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/",
             {
                 "number": "abcdef",
                 "certify": "true",
@@ -657,7 +657,8 @@ class TestADSCreateView(ClientTestCase):
         self.assertEqual(resp.status_code, 302)
         ads = ADS.objects.order_by("-id")[0]
         self.assertEqual(
-            resp.url, f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{ads.id}"
+            resp.url,
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{ads.id}",
         )
         ads_update_log = ADSUpdateLog.objects.get(ads=ads)
         self.assertFalse(ads_update_log.is_complete)
@@ -666,8 +667,8 @@ class TestADSCreateView(ClientTestCase):
         """Verify that the log has the "complete" flag set when all the
         important fields are provided."""
         # Certify not checked
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/",
             {
                 "number": "abcdef",
                 "certify": "false",
@@ -698,8 +699,8 @@ class TestADSCreateView(ClientTestCase):
         )
 
         # Ok, certify checked
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/",
             {
                 "number": "abcdef",
                 "certify": "true",
@@ -729,8 +730,8 @@ class TestADSCreateView(ClientTestCase):
         self.assertTrue(ads_update_log.is_complete)
 
     def test_create_not_certified(self):
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/",
             {
                 "number": "abcdef",
                 "certify": "false",
@@ -754,11 +755,11 @@ class TestADSCreateView(ClientTestCase):
     def test_create_duplicate(self):
         """Attempt to create ads with already-existing id."""
         ADS.objects.create(
-            number="123", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="123", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/",
             {
                 "number": "123",
                 "certify": "true",
@@ -780,8 +781,8 @@ class TestADSCreateView(ClientTestCase):
         )
 
     def test_create_with_ads_user(self):
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/",
             {
                 "number": "abcdef",
                 "certify": "true",
@@ -802,7 +803,8 @@ class TestADSCreateView(ClientTestCase):
         self.assertEqual(resp.status_code, 302)
         ads = ADS.objects.order_by("-id")[0]
         self.assertEqual(
-            resp.url, f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{ads.id}"
+            resp.url,
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{ads.id}",
         )
 
         self.assertEqual(ADSUser.objects.count(), 1)
@@ -812,8 +814,8 @@ class TestADSCreateView(ClientTestCase):
         self.assertEqual(new_ads_user.siret, "12312312312312")
 
     def test_create_with_two_titulaires(self):
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/",
             {
                 "number": "abcdef",
                 "certify": "true",
@@ -840,8 +842,8 @@ class TestADSCreateView(ClientTestCase):
 
     def test_create_new_ads_with_non_titulaire_user(self):
         try:
-            self.ads_manager_city35_client.post(
-                f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/",
+            self.client_gestionnaire.post(
+                f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/",
                 {
                     "number": "abcdef",
                     "certify": "true",
@@ -881,8 +883,8 @@ class TestADSCreateView(ClientTestCase):
             content=(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"),
         )
 
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/",
             {
                 "number": "abcdef",
                 "certify": "true",
@@ -902,7 +904,8 @@ class TestADSCreateView(ClientTestCase):
         self.assertEqual(resp.status_code, 302)
         ads = ADS.objects.order_by("-id")[0]
         self.assertEqual(
-            resp.url, f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{ads.id}"
+            resp.url,
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{ads.id}",
         )
 
         self.assertEqual(ADSLegalFile.objects.count(), 2)
@@ -912,23 +915,23 @@ class TestADSHistoryView(ClientTestCase):
     def setUp(self):
         super().setUp()
         self.ads = ADS.objects.create(
-            number="12346", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="12346", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
     def test_permissions(self):
         for client_name, client, expected_status in (
             ("anonymous", self.anonymous_client, 404),
             ("auth", self.auth_client, 404),
-            ("ads_manager 35", self.ads_manager_city35_client, 200),
+            ("ads_manager 35", self.client_gestionnaire, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
                 resp = client.get(
-                    f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}/history"
+                    f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}/history"
                 )
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_get(self):
-        resp = self.ads_manager_city35_client.get(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{self.ads.id}/history"
+        resp = self.client_gestionnaire.get(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{self.ads.id}/history"
         )
         self.assertEqual(resp.status_code, 200)

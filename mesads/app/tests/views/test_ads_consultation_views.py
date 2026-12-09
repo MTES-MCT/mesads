@@ -10,12 +10,12 @@ class TestConsultationADSSearchView(ClientTestCase):
         self.inspecteur_client, self.inspecteur_user = self.create_client()
         DemandeAccesLectureSeule.objects.create(
             user=self.inspecteur_user,
-            administrator=self.ads_manager_administrator_35,
+            administrator=self.ads_manager_administrator,
             statut=DemandeAccesLectureSeule.ACCEPTE,
         )
         self.ads = ADS.objects.create(
             id="12346",
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             ads_in_use=True,
             immatriculation_plate="FDJR-0D-01",
             owner_name="Chonchon Lantoine",
@@ -27,7 +27,7 @@ class TestConsultationADSSearchView(ClientTestCase):
         for client_name, client, expected_status in (
             ("anonymous", self.anonymous_client, 404),
             ("auth", self.auth_client, 404),
-            ("ads_manager 35", self.ads_manager_city35_client, 404),
+            ("ads_manager 35", self.client_gestionnaire, 404),
             ("inspecteur 35", self.inspecteur_client, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
@@ -39,7 +39,7 @@ class TestConsultationADSSearchView(ClientTestCase):
             reverse(
                 "app.consultation_search",
                 query={
-                    "departement": self.ads_manager_administrator_35.prefecture.id,
+                    "departement": self.ads_manager_administrator.prefecture.id,
                     "numero": self.ads.number,
                 },
             )
@@ -52,8 +52,8 @@ class TestConsultationADSSearchView(ClientTestCase):
             reverse(
                 "app.consultation_search",
                 query={
-                    "departement": self.ads_manager_administrator_35.prefecture.id,
-                    "commune": "melesse",
+                    "departement": self.ads_manager_administrator.prefecture.id,
+                    "commune": "bourg",
                 },
             )
         )
@@ -65,7 +65,7 @@ class TestConsultationADSSearchView(ClientTestCase):
             reverse(
                 "app.consultation_search",
                 query={
-                    "departement": self.ads_manager_administrator_35.prefecture.id,
+                    "departement": self.ads_manager_administrator.prefecture.id,
                     "immatriculation": "FDJR-0D-01",
                 },
             )
@@ -78,7 +78,7 @@ class TestConsultationADSSearchView(ClientTestCase):
             reverse(
                 "app.consultation_search",
                 query={
-                    "departement": self.ads_manager_administrator_35.prefecture.id,
+                    "departement": self.ads_manager_administrator.prefecture.id,
                     "conducteur": "antoine chonchon",
                 },
             )
@@ -91,7 +91,7 @@ class TestConsultationADSSearchView(ClientTestCase):
             reverse(
                 "app.consultation_search",
                 query={
-                    "departement": self.ads_manager_administrator_35.prefecture.id,
+                    "departement": self.ads_manager_administrator.prefecture.id,
                     "siret": "123456781012",
                 },
             )
@@ -104,7 +104,7 @@ class TestConsultationADSSearchView(ClientTestCase):
             reverse(
                 "app.consultation_search",
                 query={
-                    "departement": self.ads_manager_administrator_35.prefecture.id,
+                    "departement": self.ads_manager_administrator.prefecture.id,
                     "numero": "456",
                 },
             )
@@ -119,12 +119,12 @@ class TestConsultationADSExportPDFView(ClientTestCase):
         self.inspecteur_client, self.inspecteur_user = self.create_client()
         DemandeAccesLectureSeule.objects.create(
             user=self.inspecteur_user,
-            administrator=self.ads_manager_administrator_35,
+            administrator=self.ads_manager_administrator,
             statut=DemandeAccesLectureSeule.ACCEPTE,
         )
         self.ads = ADS.objects.create(
             id="12346",
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             ads_in_use=True,
             immatriculation_plate="FDJR-0D-01",
             owner_name="Chonchon Lantoine",

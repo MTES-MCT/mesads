@@ -1,13 +1,10 @@
 import re
 from datetime import timedelta
 
-from dal import autocomplete
 from django.contrib import messages
-from django.contrib.postgres.lookups import Unaccent
 from django.db.models import (
     BooleanField,
     Case,
-    CharField,
     Count,
     DateTimeField,
     ExpressionWrapper,
@@ -360,45 +357,3 @@ class ADSManagerArreteDeleteView(View):
         return redirect(
             reverse("app.ads-manager.decree.detail", kwargs={"manager_id": manager_id})
         )
-
-
-class ADSManagerAutocompleteView(autocomplete.Select2QuerySetView):
-    def get_queryset(self):
-        query = ADSManager.objects.annotate(
-            value=Unaccent(
-                Case(
-                    When(content_type__model="commune", then="commune__libelle"),
-                    When(content_type__model="prefecture", then="prefecture__libelle"),
-                    When(content_type__model="epci", then="epci__name"),
-                    output_field=CharField(),
-                )
-            )
-        ).annotate(
-            location=Unaccent(
-                Case(
-                    When(content_type__model="commune", then="commune__insee"),
-                    When(content_type__model="prefecture", then="prefecture__numero"),
-                    When(content_type__model="epci", then="epci__departement"),
-                    output_field=CharField(),
-                )
-            )
-        )
-        query = query.filter(
-            Q(value__icontains=self.q) | Q(location__startswith=self.q)
-        )
-        return (
-            query.filter(Q(value__icontains=self.q) | Q(location__startswith=self.q))
-            # For communes, only display if the type is "COM".
-            # For other types, display all.
-            .filter(
-                Q(
-                    commune__type_commune="COM",
-                )
-                | Q(commune__isnull=True)
-            )
-            .order_by("value")
-        )
-
-    def get_result_label(self, ads_manager):
-        """Display human_name instead of the default __str__."""
-        return ads_manager.human_name()

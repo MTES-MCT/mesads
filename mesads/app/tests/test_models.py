@@ -4,23 +4,16 @@ from datetime import date, timedelta
 import pytest
 import requests
 import requests_mock
-from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from mesads.fradm.models import (
-    EPCI,
-    Commune,
-    Prefecture,
-)
 from mesads.unittest import ClientTestCase
 
 from ..models import (
     ADS,
     ADSLegalFile,
-    ADSManager,
     ADSManagerDecree,
     ADSUpdateFile,
     ADSUpdateLog,
@@ -37,77 +30,74 @@ from ..models import (
 
 class TestADSManager(ClientTestCase):
     def test_str(self):
-        self.assertIn("commune", str(self.ads_manager_city35))
-        self.assertIn("Melesse", str(self.ads_manager_city35))
+        self.assertIn("commune", str(self.ads_manager_commune))
+        self.assertIn(self.commune.libelle, str(self.ads_manager_commune))
 
     def test_validate_no_ads_declared(self):
-        self.assertIsNone(validate_no_ads_declared(self.ads_manager_city35, True))
-        self.assertIsNone(validate_no_ads_declared(self.ads_manager_city35, False))
+        self.assertIsNone(validate_no_ads_declared(self.ads_manager_commune, True))
+        self.assertIsNone(validate_no_ads_declared(self.ads_manager_commune, False))
 
-        ADS(number="12345", ads_manager=self.ads_manager_city35, ads_in_use=True).save()
+        ADS(
+            number="12345", ads_manager=self.ads_manager_commune, ads_in_use=True
+        ).save()
 
-        self.assertIsNone(validate_no_ads_declared(self.ads_manager_city35, False))
+        self.assertIsNone(validate_no_ads_declared(self.ads_manager_commune, False))
         self.assertRaises(
-            ValidationError, validate_no_ads_declared, self.ads_manager_city35, True
+            ValidationError, validate_no_ads_declared, self.ads_manager_commune, True
         )
 
     def test_no_ads_declared_and_epci_delegate(self):
         """Make sure only no_ads_declared or epci_delegate is set, not both"""
-        self.ads_manager_city35.no_ads_declared = True
-        self.ads_manager_city35.epci_delegate = self.fixtures_epci[0]
+        self.ads_manager_commune.no_ads_declared = True
+        self.ads_manager_commune.epci_delegate = self.epci
         self.assertRaises(
-            ValidationError, validate_no_ads_declared, self.ads_manager_city35, True
+            ValidationError, validate_no_ads_declared, self.ads_manager_commune, True
         )
 
     def test_human_name(self):
-        ads_manager = ADSManager.objects.get(
-            content_type=ContentType.objects.get_for_model(Prefecture),
-            object_id=self.fixtures_prefectures[0].id,
-        )
+        ads_manager = self.ads_manager_prefecture
         self.assertIn("Préfecture", ads_manager.human_name())
-        self.assertTrue(self.fixtures_prefectures[0].libelle, ads_manager.human_name())
-        self.assertTrue(self.fixtures_prefectures[0].numero, ads_manager.human_name())
+        self.assertTrue(self.prefecture.libelle, ads_manager.human_name())
+        self.assertTrue(self.prefecture.numero, ads_manager.human_name())
 
-        ads_manager = ADSManager.objects.get(
-            content_type=ContentType.objects.get_for_model(EPCI),
-            object_id=self.fixtures_epci[0].id,
-        )
+        ads_manager = self.ads_manager_epci
         self.assertIn("EPCI", ads_manager.human_name())
-        self.assertTrue(self.fixtures_epci[0].name, ads_manager.human_name())
-        self.assertTrue(self.fixtures_epci[0].departement, ads_manager.human_name())
+        self.assertTrue(self.epci.name, ads_manager.human_name())
+        self.assertTrue(self.epci.departement, ads_manager.human_name())
 
-        ads_manager = ADSManager.objects.get(
-            content_type=ContentType.objects.get_for_model(Commune),
-            object_id=self.fixtures_communes[0].id,
-        )
+        ads_manager = self.ads_manager_commune
         self.assertIn("Commune", ads_manager.human_name())
-        self.assertTrue(self.fixtures_communes[0].libelle, ads_manager.human_name())
-        self.assertTrue(self.fixtures_communes[0].insee, ads_manager.human_name())
+        self.assertTrue(self.commune.libelle, ads_manager.human_name())
+        self.assertTrue(self.commune.insee, ads_manager.human_name())
 
 
 class TestADSManagerDecree(ClientTestCase):
     def test_str(self):
-        ads_manager_decree = ADSManagerDecree(ads_manager=self.ads_manager_city35)
-        self.assertIn(str(self.ads_manager_city35.id), str(ads_manager_decree))
+        ads_manager_decree = ADSManagerDecree(ads_manager=self.ads_manager_commune)
+        self.assertIn(str(self.ads_manager_commune.id), str(ads_manager_decree))
 
     def test_get_filename(self):
-        ads_manager_decree = ADSManagerDecree(ads_manager=self.ads_manager_city35)
+        ads_manager_decree = ADSManagerDecree(ads_manager=self.ads_manager_commune)
         filename = get_decree_filename(ads_manager_decree, "superfile.txt")
+        expected = (
+            f"ads_managers_decrees/{self.ads_manager_commune.id} -"
+            f" {self.commune.display_text()}/"
+        )
         self.assertIn(
-            f"ads_managers_decrees/{self.ads_manager_city35.id} - commune de Melesse/",
+            expected,
             filename,
         )
 
     def test_exists_in_storage(self):
         ads_legal_file = ADSManagerDecree(
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             file=SimpleUploadedFile("file.pdf", b"File content"),
         )
         self.assertFalse(ads_legal_file.exists_in_storage())
 
     def test_human_filename(self):
         ads_manager_decree = ADSManagerDecree(
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             file=SimpleUploadedFile("temp", b"File content"),
         )
         ads_manager_decree.file.name = get_decree_filename(
@@ -126,8 +116,8 @@ class TestADSManagerRequest(ClientTestCase):
 class TestADSManagerAdministrator(ClientTestCase):
     def test_str(self):
         self.assertIn(
-            self.ads_manager_administrator_35.prefecture.libelle,
-            str(self.ads_manager_administrator_35),
+            self.ads_manager_administrator.prefecture.libelle,
+            str(self.ads_manager_administrator),
         )
 
 
@@ -199,7 +189,7 @@ class TestADS(ClientTestCase):
     def setUp(self):
         super().setUp()
         self.ads = ADS.objects.create(
-            number="12346", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="12346", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
     def test_str(self):
@@ -267,7 +257,7 @@ class TestADSLegalFile(ClientTestCase):
     def setUp(self):
         super().setUp()
         self.ads = ADS.objects.create(
-            number="12346", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="12346", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
     def test_exists_in_storage(self):
@@ -289,7 +279,7 @@ class TestADSUser(ClientTestCase):
         super().setUp()
         self.ads = ADS.objects.create(
             number="12346",
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             ads_in_use=True,
         )
 

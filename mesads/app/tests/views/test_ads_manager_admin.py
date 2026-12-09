@@ -18,7 +18,11 @@ from mesads.app.models import (
 from mesads.unittest import ClientTestCase
 from mesads.users.models import PermissionAuditEntry
 
-from ..factories import DemandeGestionPrefectureFactory, InscriptionListeAttenteFactory
+from ..factories import (
+    ADSFactory,
+    DemandeGestionPrefectureFactory,
+    InscriptionListeAttenteFactory,
+)
 
 
 class TestADSManagerAdminRequestsView(ClientTestCase):
@@ -26,7 +30,7 @@ class TestADSManagerAdminRequestsView(ClientTestCase):
         super().setUp()
         self.ads_manager_request = ADSManagerRequest.objects.create(
             user=self.create_user(),
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             statut=ADSManagerRequest.EN_ATTENTE,
         )
 
@@ -35,12 +39,12 @@ class TestADSManagerAdminRequestsView(ClientTestCase):
             ("admin", self.admin_client, 200),
             ("anonymous", self.anonymous_client, 404),
             ("auth", self.auth_client, 404),
-            ("ads_manager 35", self.ads_manager_city35_client, 404),
-            ("ads_manager_admin 35", self.ads_manager_administrator_35_client, 200),
+            ("ads_manager 35", self.client_gestionnaire, 404),
+            ("ads_manager_admin 35", self.client_prefecture, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
                 resp = client.get(
-                    f"/espace-prefecture/{self.ads_manager_administrator_35.prefecture_id}/demandes-gestion/"
+                    f"/espace-prefecture/{self.ads_manager_administrator.prefecture_id}/demandes-gestion/"
                 )
                 self.assertEqual(resp.status_code, expected_status)
 
@@ -51,13 +55,13 @@ class TestADSManagerAdminRequestsView(ClientTestCase):
                 ads_manager=ads_manager,
                 statut=ADSManagerRequest.EN_ATTENTE,
             )
-        resp = self.ads_manager_administrator_35_client.get(
-            f"/espace-prefecture/{self.ads_manager_administrator_35.prefecture_id}/demandes-gestion/",
+        resp = self.client_prefecture.get(
+            f"/espace-prefecture/{self.ads_manager_administrator.prefecture_id}/demandes-gestion/",
         )
         self.assertEqual(resp.status_code, 200)
 
-        resp = self.ads_manager_administrator_35_client.get(
-            f"/espace-prefecture/{self.ads_manager_administrator_35.prefecture_id}/demandes-gestion/?sort=name",
+        resp = self.client_prefecture.get(
+            f"/espace-prefecture/{self.ads_manager_administrator.prefecture_id}/demandes-gestion/?sort=name",
         )
         self.assertEqual(resp.status_code, 200)
 
@@ -68,42 +72,40 @@ class TestExportPrefecture(ClientTestCase):
             ("admin", self.admin_client, 200),
             ("anonymous", self.anonymous_client, 404),
             ("auth", self.auth_client, 404),
-            ("ads_manager 35", self.ads_manager_city35_client, 404),
-            ("ads_manager_admin 35", self.ads_manager_administrator_35_client, 200),
+            ("ads_manager 35", self.client_gestionnaire, 404),
+            ("ads_manager_admin 35", self.client_prefecture, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
                 resp = client.get(
-                    f"/registre_ads/prefectures/{self.ads_manager_administrator_35.prefecture.id}/export"
+                    f"/registre_ads/prefectures/{self.ads_manager_administrator.prefecture.id}/export"
                 )
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_get_404(self):
-        resp = self.ads_manager_administrator_35_client.get(
-            "/registre_ads/prefectures/9999/export"
-        )
+        resp = self.client_prefecture.get("/registre_ads/prefectures/9999/export")
         self.assertEqual(resp.status_code, 404)
 
     def test_export(self):
         ADS.objects.create(
             number="1",
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             accepted_cpam=True,
             ads_in_use=True,
         )
         ADS.objects.create(
             number="2",
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             ads_in_use=True,
         )
         ADS.objects.create(
             number="3",
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             ads_creation_date=datetime.now().date(),
             ads_in_use=True,
         )
 
-        resp = self.ads_manager_administrator_35_client.get(
-            f"/registre_ads/prefectures/{self.ads_manager_administrator_35.prefecture.id}/export"
+        resp = self.client_prefecture.get(
+            f"/registre_ads/prefectures/{self.ads_manager_administrator.prefecture.id}/export"
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
@@ -113,17 +115,17 @@ class TestExportPrefecture(ClientTestCase):
 
     def test_export_no_ads_declared(self):
         """Similar to test_export, but with no_ads_declared for the ADSManager."""
-        self.ads_manager_city35.no_ads_declared = True
-        self.ads_manager_city35.save()
+        self.ads_manager_commune.no_ads_declared = True
+        self.ads_manager_commune.save()
 
         ADS.objects.create(
             number="1",
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             accepted_cpam=True,
             ads_in_use=True,
         )
-        resp = self.ads_manager_administrator_35_client.get(
-            f"/registre_ads/prefectures/{self.ads_manager_administrator_35.prefecture.id}/export"
+        resp = self.client_prefecture.get(
+            f"/registre_ads/prefectures/{self.ads_manager_administrator.prefecture.id}/export"
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
@@ -133,17 +135,17 @@ class TestExportPrefecture(ClientTestCase):
 
     def test_export_epci_delegate(self):
         """Similar to test_export, but with epci_delegate for the ADSManager."""
-        self.ads_manager_city35.epci_delegate = self.fixtures_epci[0]
-        self.ads_manager_city35.save()
+        self.ads_manager_commune.epci_delegate = self.epci
+        self.ads_manager_commune.save()
 
         ADS.objects.create(
             number="1",
-            ads_manager=self.ads_manager_city35,
+            ads_manager=self.ads_manager_commune,
             accepted_cpam=True,
             ads_in_use=True,
         )
-        resp = self.ads_manager_administrator_35_client.get(
-            f"/registre_ads/prefectures/{self.ads_manager_administrator_35.prefecture.id}/export"
+        resp = self.client_prefecture.get(
+            f"/registre_ads/prefectures/{self.ads_manager_administrator.prefecture.id}/export"
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
@@ -154,18 +156,18 @@ class TestExportPrefecture(ClientTestCase):
 
 class TestADSManagerAdminUpdatesView(ClientTestCase):
     def test_updates(self):
-        resp = self.ads_manager_administrator_35_client.get(
-            f"/espace-prefecture/{self.ads_manager_administrator_35.prefecture.id}/changements"
+        resp = self.client_prefecture.get(
+            f"/espace-prefecture/{self.ads_manager_administrator.prefecture.id}/changements"
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["updates"], [])
 
         # Create ADS, and update it
         ads = ADS.objects.create(
-            number="12346", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="12346", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{ads.id}",
             {
                 "number": ads.id,
                 "certify": "true",
@@ -174,16 +176,16 @@ class TestADSManagerAdminUpdatesView(ClientTestCase):
         )
         self.assertEqual(resp.status_code, 302)
 
-        resp = self.ads_manager_administrator_35_client.get(
-            f"/espace-prefecture/{self.ads_manager_administrator_35.prefecture.id}/changements"
+        resp = self.client_prefecture.get(
+            f"/espace-prefecture/{self.ads_manager_administrator.prefecture.id}/changements"
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["updates"]), 1)
         self.assertEqual(len(resp.context["updates"][0]["history_entries"]), 1)
 
         # # Update the same ADS again
-        resp = self.ads_manager_city35_client.post(
-            f"/registre_ads/gestion/{self.ads_manager_city35.id}/ads/{ads.id}",
+        resp = self.client_gestionnaire.post(
+            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{ads.id}",
             {
                 "number": ads.id,
                 "certify": "true",
@@ -192,8 +194,8 @@ class TestADSManagerAdminUpdatesView(ClientTestCase):
         )
         self.assertEqual(resp.status_code, 302)
 
-        resp = self.ads_manager_administrator_35_client.get(
-            f"/espace-prefecture/{self.ads_manager_administrator_35.prefecture.id}/changements"
+        resp = self.client_prefecture.get(
+            f"/espace-prefecture/{self.ads_manager_administrator.prefecture.id}/changements"
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["updates"]), 1)
@@ -204,41 +206,37 @@ class TestADSManagerAdminListeAttenteUpdatesView(ClientTestCase):
     def get_url(self):
         return reverse(
             "app.ads-manager-admin.updates_liste_attente",
-            kwargs={"prefecture_id": self.ads_manager_administrator_35.prefecture.id},
+            kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
         )
 
     def test_permissions(self):
-        resp = self.ads_manager_city35_client.get(self.get_url())
+        resp = self.client_gestionnaire.get(self.get_url())
         self.assertNotEqual(resp.status_code, HTTPStatus.OK)
 
     def test_updates(self):
-        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        resp = self.client_prefecture.get(self.get_url())
         self.assertEqual(resp.status_code, HTTPStatus.OK)
         self.assertEqual(resp.context["updates"], [])
 
         inscription = InscriptionListeAttenteFactory(
-            ads_manager=self.ads_manager_city35
+            ads_manager=self.ads_manager_commune
         )
         # Inscription d'une autre préfecture : ne doit pas apparaître
-        InscriptionListeAttenteFactory(
-            ads_manager=ADSManager.objects.exclude(
-                administrator=self.ads_manager_administrator_35
-            ).first()
-        )
+        InscriptionListeAttenteFactory()
 
         # Créée sans passer par une vue : pas d'historique enregistré
-        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        resp = self.client_prefecture.get(self.get_url())
         self.assertEqual(len(resp.context["updates"]), 1)
         self.assertEqual(resp.context["updates"][0]["inscription"], inscription)
         self.assertEqual(resp.context["updates"][0]["history_entries"], [])
 
         # Modification via la vue : une version est enregistrée
         today = date.today()
-        resp = self.ads_manager_city35_client.post(
+        resp = self.client_gestionnaire.post(
             reverse(
                 "app.liste_attente_inscription_update",
                 kwargs={
-                    "manager_id": self.ads_manager_city35.id,
+                    "manager_id": self.ads_manager_commune.id,
                     "inscription_id": inscription.id,
                 },
             ),
@@ -256,19 +254,17 @@ class TestADSManagerAdminListeAttenteUpdatesView(ClientTestCase):
         )
         self.assertEqual(resp.status_code, HTTPStatus.FOUND)
 
-        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        resp = self.client_prefecture.get(self.get_url())
         history_entries = resp.context["updates"][0]["history_entries"]
         self.assertEqual(len(history_entries), 1)
-        self.assertEqual(
-            history_entries[0]["user_email"], self.ads_manager_city35_user.email
-        )
+        self.assertEqual(history_entries[0]["user_email"], self.user_gestionnaire.email)
 
         # Archivage : l'inscription reste affichée, avec une version de plus
-        resp = self.ads_manager_city35_client.post(
+        resp = self.client_gestionnaire.post(
             reverse(
                 "app.liste_attente_inscription_archivage",
                 kwargs={
-                    "manager_id": self.ads_manager_city35.id,
+                    "manager_id": self.ads_manager_commune.id,
                     "inscription_id": inscription.id,
                 },
             ),
@@ -282,7 +278,7 @@ class TestADSManagerAdminListeAttenteUpdatesView(ClientTestCase):
         )
         self.assertEqual(resp.status_code, HTTPStatus.FOUND)
 
-        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        resp = self.client_prefecture.get(self.get_url())
         self.assertEqual(len(resp.context["updates"]), 1)
         self.assertIsNotNone(resp.context["updates"][0]["inscription"].deleted_at)
         self.assertEqual(len(resp.context["updates"][0]["history_entries"]), 2)
@@ -293,72 +289,65 @@ class TestADSManagerAdminRegistreTransactionsUpdatesView(ClientTestCase):
     def get_url(self):
         return reverse(
             "app.ads-manager-admin.updates_registre_transactions",
-            kwargs={"prefecture_id": self.ads_manager_administrator_35.prefecture.id},
+            kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
         )
 
     def test_permissions(self):
-        resp = self.ads_manager_city35_client.get(self.get_url())
+        resp = self.client_gestionnaire.get(self.get_url())
         self.assertNotEqual(resp.status_code, HTTPStatus.OK)
 
     def test_updates(self):
-        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        resp = self.client_prefecture.get(self.get_url())
         self.assertEqual(resp.status_code, HTTPStatus.OK)
         self.assertEqual(resp.context["updates"], [])
 
-        ads = ADS.objects.create(
-            number="12346", ads_manager=self.ads_manager_city35, ads_in_use=True
+        ads = ADSFactory(
+            number="12346", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
         entree = EntreeRegistreTransaction.objects.create(
             ads=ads, statut=EntreeRegistreTransaction.ENREGISTREE
         )
         # Entrée d'une autre préfecture : ne doit pas apparaître
-        other_ads = ADS.objects.create(
+        other_ads = ADSFactory(
             number="1",
-            ads_manager=ADSManager.objects.exclude(
-                administrator=self.ads_manager_administrator_35
-            ).first(),
             ads_in_use=True,
         )
         EntreeRegistreTransaction.objects.create(ads=other_ads)
 
-        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        resp = self.client_prefecture.get(self.get_url())
         self.assertEqual(len(resp.context["updates"]), 1)
         self.assertEqual(resp.context["updates"][0]["entree"], entree)
         self.assertEqual(
-            resp.context["updates"][0]["ads_manager"], self.ads_manager_city35
+            resp.context["updates"][0]["ads_manager"], self.ads_manager_commune
         )
         self.assertEqual(resp.context["updates"][0]["history_entries"], [])
 
         # Archivage via la vue : l'entrée reste affichée, avec son auteur
-        resp = self.ads_manager_city35_client.post(
+        resp = self.client_gestionnaire.post(
             reverse(
                 "app.transaction-archivage",
                 kwargs={
-                    "manager_id": self.ads_manager_city35.id,
+                    "manager_id": self.ads_manager_commune.id,
                     "entree_id": entree.id,
                 },
             )
         )
         self.assertEqual(resp.status_code, HTTPStatus.FOUND)
 
-        resp = self.ads_manager_administrator_35_client.get(self.get_url())
+        resp = self.client_prefecture.get(self.get_url())
         self.assertEqual(len(resp.context["updates"]), 1)
         history_entries = resp.context["updates"][0]["history_entries"]
         self.assertEqual(len(history_entries), 1)
-        self.assertEqual(
-            history_entries[0]["user_email"], self.ads_manager_city35_user.email
-        )
+        self.assertEqual(history_entries[0]["user_email"], self.user_gestionnaire.email)
         self.assertContains(resp, "Archivée")
 
 
 class TestAdsManagerAdministratorView(ClientTestCase):
     def test_get_context(self):
-        response = self.ads_manager_administrator_35_client.get(
+        response = self.client_prefecture.get(
             reverse(
                 "app.ads-manager-admin.gestionnaires",
-                kwargs={
-                    "prefecture_id": self.ads_manager_administrator_35.prefecture.id
-                },
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
             )
         )
         self.assertEqual(response.status_code, HTTPStatus.OK)
@@ -366,44 +355,40 @@ class TestAdsManagerAdministratorView(ClientTestCase):
             set([m.id for m in response.context["ads_managers"]]),
             set(
                 ADSManager.objects.filter(
-                    administrator=self.ads_manager_administrator_35
+                    administrator=self.ads_manager_administrator
                 ).values_list("id", flat=True)
             ),
         )
 
     def test_post_to_become_gestionnaire(self):
-        response = self.ads_manager_administrator_35_client.post(
+        response = self.client_prefecture.post(
             reverse(
                 "app.ads-manager-admin.gestionnaires",
-                kwargs={
-                    "prefecture_id": self.ads_manager_administrator_35.prefecture.id
-                },
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
             ),
-            data={"ads_manager_id": self.ads_manager_city35.id},
+            data={"ads_manager_id": self.ads_manager_commune.id},
         )
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertEqual(
             ADSManagerRequest.objects.filter(
-                user=self.ads_manager_administrator_35_user,
-                ads_manager=self.ads_manager_city35,
+                user=self.user_prefecture,
+                ads_manager=self.ads_manager_commune,
                 statut=ADSManagerRequest.ACCEPTE,
             ).count(),
             1,
         )
 
-        entry = PermissionAuditEntry.objects.get(
-            target_user=self.ads_manager_administrator_35_user
-        )
+        entry = PermissionAuditEntry.objects.get(target_user=self.user_prefecture)
         self.assertEqual(entry.action, PermissionAuditEntry.Action.ADS_MANAGER_GRANTED)
-        self.assertEqual(entry.actor, self.ads_manager_administrator_35_user)
+        self.assertEqual(entry.actor, self.user_prefecture)
 
 
 class TestDemandeGestionPrefecture(ClientTestCase):
     def setUp(self):
         super().setUp()
         self.client, self.user = self.create_client()
-        self.administrator = self.ads_manager_administrator_35
-        self.prefecture = self.ads_manager_administrator_35.prefecture
+        self.administrator = self.ads_manager_administrator
+        self.prefecture = self.ads_manager_administrator.prefecture
 
     def test_get_page_demande_gestion_prefecture(self):
         response = self.client.get(
