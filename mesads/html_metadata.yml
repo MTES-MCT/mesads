@@ -76,10 +76,6 @@ urls:
   ### Registre ADS
   ###
 
-  app.dashboards.list:
-    title: "Dashboard MesADS"
-    description: "Dashboards pour suivre le déploiement de MesADS."
-
   app.ads-manager.administrations:
     title: "MesADS - Vos administrations en gestion"
     description: "MesADS - Vos administrations en gestion"

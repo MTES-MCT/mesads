@@ -1,6 +1,6 @@
 import datetime
 
-from mesads.fradm.models import Prefecture
+from mesads.fradm.tests.factories import PrefectureFactory
 from mesads.fradm.unittest import ClientTestCase as BaseClientTestCase
 from mesads.vehicules_relais.models import Proprietaire, Vehicule
 
@@ -15,13 +15,12 @@ class ClientTestCase(BaseClientTestCase):
         self.proprietaire = Proprietaire.objects.create(nom="Propriétaire")
         self.proprietaire.users.set([self.proprietaire_user])
 
-        ille_et_vilaine = Prefecture.objects.filter(numero="35").get()
-        gironde = Prefecture.objects.filter(numero="33").get()
+        self.gironde = PrefectureFactory(numero="33")
 
-        # Assign three vehicules to the proprietaire in Ille-et-Vilaine.
-        Vehicule.objects.create(
+        # Assign three vehicules to the proprietaire in Ain.
+        self.vehicule_1 = Vehicule.objects.create(
             proprietaire=self.proprietaire,
-            departement=ille_et_vilaine,
+            departement=self.prefecture,
             immatriculation="123-456-789",
             modele="Peugeot 308",
             motorisation="essence",
@@ -32,7 +31,7 @@ class ClientTestCase(BaseClientTestCase):
         )
         Vehicule.objects.create(
             proprietaire=self.proprietaire,
-            departement=ille_et_vilaine,
+            departement=self.prefecture,
             immatriculation="666-666-666",
             modele="Range rover",
             motorisation="essence",
@@ -43,7 +42,7 @@ class ClientTestCase(BaseClientTestCase):
         )
         Vehicule.objects.create(
             proprietaire=self.proprietaire,
-            departement=ille_et_vilaine,
+            departement=self.prefecture,
             immatriculation="AAAA-AAAA",
             modele="Tesla modele S",
             motorisation="electrique",
@@ -55,7 +54,7 @@ class ClientTestCase(BaseClientTestCase):
         # Assign one vehicule to the proprietaire in Gironde
         Vehicule.objects.create(
             proprietaire=self.proprietaire,
-            departement=gironde,
+            departement=self.gironde,
             immatriculation="BBBB-BBBB",
             modele="Renault Clio",
             motorisation="hybride",
@@ -69,7 +68,7 @@ class ClientTestCase(BaseClientTestCase):
         other_proprietaire = Proprietaire.objects.create(nom="Un autre propriétaire")
         Vehicule.objects.create(
             proprietaire=other_proprietaire,
-            departement=ille_et_vilaine,
+            departement=self.prefecture,
             immatriculation="CCC-CCC-CCC",
             modele="Tesla modele S",
             motorisation="electrique",
@@ -78,4 +77,3 @@ class ClientTestCase(BaseClientTestCase):
             pmr=False,
             commune_localisation=None,
         )
-        self.prefecture = ille_et_vilaine

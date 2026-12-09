@@ -13,12 +13,12 @@ class TestArretesListView(ClientTestCase):
             ("auth", self.auth_client, http.HTTPStatus.NOT_FOUND.value),
             (
                 "ads_manager 35",
-                self.ads_manager_city35_client,
+                self.client_gestionnaire,
                 http.HTTPStatus.OK.value,
             ),
             (
                 "ads_manager_administrator 35",
-                self.ads_manager_administrator_35_client,
+                self.client_prefecture,
                 http.HTTPStatus.OK.value,
             ),
         ):
@@ -26,7 +26,7 @@ class TestArretesListView(ClientTestCase):
                 response = client.get(
                     reverse(
                         "app.arretes-list",
-                        kwargs={"manager_id": self.ads_manager_city35.id},
+                        kwargs={"manager_id": self.ads_manager_commune.id},
                     )
                 )
                 self.assertEqual(response.status_code, expected_status)
@@ -38,9 +38,10 @@ class TestArretesListView(ClientTestCase):
 
 class TestArreteDownloadView(ClientTestCase):
     def test_get_arrete_without_query_param(self):
-        response = self.ads_manager_city35_client.get(
+        response = self.client_gestionnaire.get(
             reverse(
-                "app.arrete-download", kwargs={"manager_id": self.ads_manager_city35.id}
+                "app.arrete-download",
+                kwargs={"manager_id": self.ads_manager_commune.id},
             )
         )
         self.assertEqual(response.status_code, http.HTTPStatus.NOT_FOUND)
@@ -48,15 +49,15 @@ class TestArreteDownloadView(ClientTestCase):
     def test_get_arrete_with_wrong_query_param(self):
         q_params = "?modele_arrete=tralalala"
         base_url = reverse(
-            "app.arrete-download", kwargs={"manager_id": self.ads_manager_city35.id}
+            "app.arrete-download", kwargs={"manager_id": self.ads_manager_commune.id}
         )
 
-        response = self.ads_manager_city35_client.get(f"{base_url}{q_params}")
+        response = self.client_gestionnaire.get(f"{base_url}{q_params}")
         self.assertEqual(response.status_code, http.HTTPStatus.NOT_FOUND)
 
     def test_get_arrete_ok(self):
         base_url = reverse(
-            "app.arrete-download", kwargs={"manager_id": self.ads_manager_city35.id}
+            "app.arrete-download", kwargs={"manager_id": self.ads_manager_commune.id}
         )
         for modele_arrete, expected_file in (
             (key, value["file_name"])
@@ -64,6 +65,6 @@ class TestArreteDownloadView(ClientTestCase):
         ):
             with self.subTest(modele_arrete=modele_arrete, expected_file=expected_file):
                 q_params = f"?modele_arrete={modele_arrete}"
-                response = self.ads_manager_city35_client.get(f"{base_url}{q_params}")
+                response = self.client_gestionnaire.get(f"{base_url}{q_params}")
                 self.assertEqual(response.status_code, http.HTTPStatus.OK)
                 self.assertEqual(response.filename, expected_file)

@@ -1,4 +1,3 @@
-from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.urls import path
 from django.views.generic import TemplateView
@@ -398,16 +397,6 @@ url_consultation = [
 ]
 
 url_commons = [
-    path(
-        "registre_ads/dashboards",
-        staff_member_required(views.DashboardsView.as_view()),
-        name="app.dashboards.list",
-    ),
-    path(
-        "gestionnaire_ads/autocomplete",
-        views.ADSManagerAutocompleteView.as_view(),
-        name="app.autocomplete.ads-manager",
-    ),
     path("note-service", views.NotationView.as_view(), name="app.note-service"),
 ]
 
