@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core import mail
+from django.urls import reverse
 
 from mesads.app.models import (
     ADSManagerRequest,
@@ -21,19 +22,19 @@ class TestADSManagerRequestView(ClientTestCase):
             ("ads_manager 35", self.client_gestionnaire, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
-                resp = client.get("/registre_ads/demande_gestion_ads/")
+                resp = client.get(reverse("app.ads-manager.demande_gestion_ads"))
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_create_request_invalid_id(self):
         """Provide the id of a non-existing object."""
         resp = self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/", {"commune": 9999}
+            reverse("app.ads-manager.demande_gestion_ads"), {"commune": 9999}
         )
         self.assertEqual(len(resp.context["form"].errors["__all__"]), 1)
 
     def test_create_request_commune(self):
         resp = self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(resp.status_code, 302)
@@ -42,7 +43,7 @@ class TestADSManagerRequestView(ClientTestCase):
         )
 
         # Make sure django message is in the next request
-        resp = self.auth_client.get("/registre_ads/demande_gestion_ads/")
+        resp = self.auth_client.get(reverse("app.ads-manager.demande_gestion_ads"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["messages"]), 1)
         self.assertEqual(list(resp.context["messages"])[0].level, messages.SUCCESS)
@@ -59,7 +60,7 @@ class TestADSManagerRequestView(ClientTestCase):
         # a warning message is displayed and no email is sent.
         #
         resp = self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(resp.status_code, 302)
@@ -68,7 +69,7 @@ class TestADSManagerRequestView(ClientTestCase):
         )
 
         # Check warning message
-        resp = self.auth_client.get("/registre_ads/demande_gestion_ads/")
+        resp = self.auth_client.get(reverse("app.ads-manager.demande_gestion_ads"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["messages"]), 1)
         self.assertEqual(list(resp.context["messages"])[0].level, messages.WARNING)
@@ -84,7 +85,7 @@ class TestADSManagerRequestView(ClientTestCase):
             ads_manager_requests=False,
         )
         self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(len(mail.outbox), 0)
@@ -98,7 +99,7 @@ class TestADSManagerRequestView(ClientTestCase):
             ads_manager_requests=True,
         )
         self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(len(mail.outbox), 1)
@@ -111,7 +112,7 @@ class TestADSManagerRequestView(ClientTestCase):
         By default, we should send an email.
         """
         self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(len(mail.outbox), 1)
@@ -119,7 +120,7 @@ class TestADSManagerRequestView(ClientTestCase):
     def test_create_request_epci(self):
         epci = EPCI.objects.first()
         resp = self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"epci": epci.id, "is_ads_manager": "on"},
         )
         self.assertEqual(resp.status_code, 302)
@@ -128,7 +129,7 @@ class TestADSManagerRequestView(ClientTestCase):
         )
 
         # Make sure django message is in the next request
-        resp = self.auth_client.get("/registre_ads/demande_gestion_ads/")
+        resp = self.auth_client.get(reverse("app.ads-manager.demande_gestion_ads"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["messages"]), 1)
         self.assertEqual(list(resp.context["messages"])[0].level, messages.SUCCESS)
@@ -138,7 +139,7 @@ class TestADSManagerRequestView(ClientTestCase):
         # no object is created and a warning message is displayed.
         #
         resp = self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"epci": epci.id, "is_ads_manager": "on"},
         )
         self.assertEqual(resp.status_code, 302)
@@ -146,7 +147,7 @@ class TestADSManagerRequestView(ClientTestCase):
             ADSManagerRequest.objects.count(), self.initial_ads_managers_count + 1
         )
 
-        resp = self.auth_client.get("/registre_ads/demande_gestion_ads/")
+        resp = self.auth_client.get(reverse("app.ads-manager.demande_gestion_ads"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["messages"]), 1)
         self.assertEqual(list(resp.context["messages"])[0].level, messages.WARNING)
@@ -154,7 +155,7 @@ class TestADSManagerRequestView(ClientTestCase):
     def test_create_request_prefecture(self):
         prefecture = Prefecture.objects.first()
         resp = self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"prefecture": prefecture.id, "is_ads_manager": "on"},
         )
         self.assertEqual(resp.status_code, 302)
@@ -163,7 +164,7 @@ class TestADSManagerRequestView(ClientTestCase):
         )
 
         # Make sure django message is in the next request
-        resp = self.auth_client.get("/registre_ads/demande_gestion_ads/")
+        resp = self.auth_client.get(reverse("app.ads-manager.demande_gestion_ads"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["messages"]), 1)
         self.assertEqual(list(resp.context["messages"])[0].level, messages.SUCCESS)
@@ -173,7 +174,7 @@ class TestADSManagerRequestView(ClientTestCase):
         # no object is created and a warning message is displayed.
         #
         resp = self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"prefecture": prefecture.id, "is_ads_manager": "on"},
         )
         self.assertEqual(resp.status_code, 302)
@@ -182,7 +183,7 @@ class TestADSManagerRequestView(ClientTestCase):
         )
 
         # Make sure django message is in the next request
-        resp = self.auth_client.get("/registre_ads/demande_gestion_ads/")
+        resp = self.auth_client.get(reverse("app.ads-manager.demande_gestion_ads"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["messages"]), 1)
         self.assertEqual(list(resp.context["messages"])[0].level, messages.WARNING)
@@ -190,7 +191,7 @@ class TestADSManagerRequestView(ClientTestCase):
     def test_create_request_commune_no_is_ads_manager(self):
         """Test to create a request, but is_ads_manager is not checked."""
         resp = self.auth_client.post(
-            "/registre_ads/demande_gestion_ads/",
+            reverse("app.ads-manager.demande_gestion_ads"),
             {"commune": self.commune.id},
         )
         self.assertEqual(resp.status_code, 200)
