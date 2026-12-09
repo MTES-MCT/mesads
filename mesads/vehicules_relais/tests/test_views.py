@@ -1,6 +1,7 @@
 import datetime
 import io
 
+from django.urls import reverse
 from pypdf import PdfReader
 
 from mesads.app.models import ADSManagerAdministrator, DemandeGestionPrefecture
@@ -13,52 +14,55 @@ from .unittest import ClientTestCase
 
 class TestIndexView(ClientTestCase):
     def test_200(self):
-        resp = self.anonymous_client.get("/relais/")
+        resp = self.anonymous_client.get(reverse("vehicules-relais.index"))
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.headers["Location"], "/relais/consulter")
+        self.assertEqual(resp.headers["Location"], reverse("vehicules-relais.search"))
 
 
 class TestSearchView(ClientTestCase):
     def test_get(self):
-        resp = self.anonymous_client.get("/relais/consulter")
+        url = reverse("vehicules-relais.search")
+        resp = self.anonymous_client.get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(resp.context["is_proprietaire"])
 
-        resp = self.proprietaire_client.get("/relais/consulter")
+        resp = self.proprietaire_client.get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.context["is_proprietaire"])
 
     def test_search(self):
-        resp = self.admin_client.get(
-            f"/relais/consulter?departement={self.prefecture.id}"
-        )
+        url = reverse("vehicules-relais.search")
+        resp = self.admin_client.get(url, {"departement": self.prefecture.id})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 4)
 
         # 1 vehicules in Gironde
-        resp = self.admin_client.get(f"/relais/consulter?departement={self.gironde.id}")
+        resp = self.admin_client.get(url, {"departement": self.gironde.id})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 1)
 
         # 1 vehicule with this immatriculation
         resp = self.admin_client.get(
-            f"/relais/consulter?immatriculation={self.vehicule_1.immatriculation}"
+            url, {"immatriculation": self.vehicule_1.immatriculation}
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 1)
 
         # Ensure dashes are ignored
-        url = (
-            "/relais/consulter?immatriculation="
-            f"{self.vehicule_1.immatriculation.replace('-', '')}"
+        resp = self.admin_client.get(
+            url,
+            {"immatriculation": self.vehicule_1.immatriculation.replace("-", "")},
         )
-        resp = self.admin_client.get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 1)
 
         # 1 vehicule with this immatriculation in Ain
         resp = self.admin_client.get(
-            f"/relais/consulter?immatriculation={self.vehicule_1.immatriculation}&departement={self.prefecture.id}"
+            url,
+            {
+                "immatriculation": self.vehicule_1.immatriculation,
+                "departement": self.prefecture.id,
+            },
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 1)
@@ -66,8 +70,9 @@ class TestSearchView(ClientTestCase):
     def test_ordering(self):
         """Ensure vehicules are ordered by numero"""
         paris = PrefectureFactory(numero="75")
+        url = reverse("vehicules-relais.search")
 
-        resp = self.admin_client.get(f"/relais/consulter?departement={paris.id}")
+        resp = self.admin_client.get(url, {"departement": paris.id})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 0)
 
@@ -92,7 +97,7 @@ class TestSearchView(ClientTestCase):
             vehicule.numero = numero
             vehicule.save()
 
-        resp = self.admin_client.get(f"/relais/consulter?departement={paris.id}")
+        resp = self.admin_client.get(url, {"departement": paris.id})
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 5)
         self.assertEqual(resp.context["object_list"][0].numero, "75-01")
@@ -106,31 +111,36 @@ class TestVehiculeView(ClientTestCase):
     def test_get(self):
         vehicule = Vehicule.objects.first()
         for client in self.anonymous_client, self.proprietaire_client:
-            resp = client.get(f"/relais/consulter/vehicules/{vehicule.numero}")
+            resp = client.get(
+                reverse("vehicules-relais.vehicule", kwargs={"numero": vehicule.numero})
+            )
             self.assertEqual(resp.status_code, 200)
             self.assertEqual(resp.context["vehicule"], vehicule)
 
-            resp = client.get("/relais/consulter/vehicules/33-999")
+            resp = client.get(
+                reverse("vehicules-relais.vehicule", kwargs={"numero": "33-999"})
+            )
             self.assertEqual(resp.status_code, 404)
 
 
 class TestProprietaireListView(ClientTestCase):
     def test_get(self):
-        resp = self.anonymous_client.get("/relais/proprietaire")
+        url = reverse("vehicules-relais.proprietaire")
+        resp = self.anonymous_client.get(url)
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(
             resp.headers["Location"],
-            "/auth/login/?next=/relais/proprietaire",
+            f"{reverse('override.login')}?next={url}",
         )
 
         # Admin user is not propriétaire
-        resp = self.admin_client.get("/relais/proprietaire")
+        resp = self.admin_client.get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(resp.context["is_proprietaire"])
         self.assertEqual(resp.context["proprietaire_list"].count(), 0)
 
         # Proprietaire user
-        resp = self.proprietaire_client.get("/relais/proprietaire")
+        resp = self.proprietaire_client.get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.context["is_proprietaire"])
         self.assertEqual(resp.context["proprietaire_list"].count(), 1)
@@ -140,7 +150,7 @@ class TestProprietaireListView(ClientTestCase):
         obj.save()
         obj.users.add(self.proprietaire_user)
 
-        resp = self.proprietaire_client.get("/relais/proprietaire")
+        resp = self.proprietaire_client.get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.context["is_proprietaire"])
         self.assertEqual(resp.context["proprietaire_list"].count(), 2)
@@ -150,12 +160,13 @@ class TestProprietaireCreateView(ClientTestCase):
     def test_view(self):
         client, user = self.create_client()
 
-        resp = client.get("/relais/proprietaire/nouveau")
+        url = reverse("vehicules-relais.proprietaire.new")
+        resp = client.get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(Proprietaire.objects.filter(users__in=[user]).count(), 0)
 
         resp = client.post(
-            "/relais/proprietaire/nouveau",
+            url,
             {
                 "nom": "xxx",
                 "siret": "11111222223333",
@@ -172,7 +183,10 @@ class TestProprietaireDetailView(ClientTestCase):
         # Proprietaire with vehicules.
         # Cannot be deleted because vehicules are attached to it.
         resp = self.proprietaire_client.get(
-            f"/relais/proprietaire/{self.proprietaire.id}"
+            reverse(
+                "vehicules-relais.proprietaire.detail",
+                kwargs={"proprietaire_id": self.proprietaire.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(self.proprietaire.id, resp.context["object"].id)
@@ -183,13 +197,21 @@ class TestProprietaireDetailView(ClientTestCase):
             nom="Propriétaire sans véhicules"
         )
         proprietaire_without_vehicules.users.add(user)
-        resp = client.get(f"/relais/proprietaire/{proprietaire_without_vehicules.id}")
+        resp = client.get(
+            reverse(
+                "vehicules-relais.proprietaire.detail",
+                kwargs={"proprietaire_id": proprietaire_without_vehicules.id},
+            )
+        )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(proprietaire_without_vehicules.id, resp.context["object"].id)
 
         # Admin user should be able to access any proprietaire object
         resp = self.admin_client.get(
-            f"/relais/proprietaire/{proprietaire_without_vehicules.id}"
+            reverse(
+                "vehicules-relais.proprietaire.detail",
+                kwargs={"proprietaire_id": proprietaire_without_vehicules.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(proprietaire_without_vehicules.id, resp.context["object"].id)
@@ -197,7 +219,12 @@ class TestProprietaireDetailView(ClientTestCase):
     def test_ordering(self):
         """Ensure vehicules are ordered by numero"""
         proprietaire = Proprietaire.objects.create(nom="Propriétaire sans véhicules")
-        resp = self.admin_client.get(f"/relais/proprietaire/{proprietaire.id}")
+        resp = self.admin_client.get(
+            reverse(
+                "vehicules-relais.proprietaire.detail",
+                kwargs={"proprietaire_id": proprietaire.id},
+            )
+        )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 0)
 
@@ -223,7 +250,12 @@ class TestProprietaireDetailView(ClientTestCase):
             vehicule.numero = numero
             vehicule.save()
 
-        resp = self.admin_client.get(f"/relais/proprietaire/{proprietaire.id}")
+        resp = self.admin_client.get(
+            reverse(
+                "vehicules-relais.proprietaire.detail",
+                kwargs={"proprietaire_id": proprietaire.id},
+            )
+        )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 5)
         self.assertEqual(resp.context["object_list"][0].numero, "75-01")
@@ -236,7 +268,10 @@ class TestProprietaireDetailView(ClientTestCase):
 class TestProprietaireDeleteView(ClientTestCase):
     def test_view(self):
         resp = self.proprietaire_client.post(
-            f"/relais/proprietaire/{self.proprietaire.id}/supprimer"
+            reverse(
+                "vehicules-relais.proprietaire.delete",
+                kwargs={"proprietaire_id": self.proprietaire.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["form"].errors["__all__"]), 1)
@@ -245,7 +280,10 @@ class TestProprietaireDeleteView(ClientTestCase):
             vehicule.delete()
 
         resp = self.proprietaire_client.post(
-            f"/relais/proprietaire/{self.proprietaire.id}/supprimer"
+            reverse(
+                "vehicules-relais.proprietaire.delete",
+                kwargs={"proprietaire_id": self.proprietaire.id},
+            )
         )
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(
@@ -256,7 +294,10 @@ class TestProprietaireDeleteView(ClientTestCase):
 class TestProprietaireEditView(ClientTestCase):
     def test_view(self):
         resp = self.proprietaire_client.post(
-            f"/relais/proprietaire/{self.proprietaire.id}/modifier",
+            reverse(
+                "vehicules-relais.proprietaire.edit",
+                kwargs={"proprietaire_id": self.proprietaire.id},
+            ),
             {
                 "nom": "nouveau nom",
                 "siret": "99999999999991",
@@ -276,7 +317,10 @@ class TestProprietaireEditView(ClientTestCase):
 class TestProprietaireHistoryView(ClientTestCase):
     def test_view(self):
         resp = self.admin_client.get(
-            f"/relais/proprietaire/{self.proprietaire.id}/historique"
+            reverse(
+                "vehicules-relais.proprietaire.history",
+                kwargs={"proprietaire_id": self.proprietaire.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
 
@@ -287,7 +331,10 @@ class TestProprietaireVehiculeCreateView(ClientTestCase):
         commune = Commune.objects.first()
         count = Vehicule.objects.count()
         resp = self.proprietaire_client.post(
-            f"/relais/proprietaire/{self.proprietaire.id}/nouveau_vehicule",
+            reverse(
+                "vehicules-relais.proprietaire.vehicule.new",
+                kwargs={"proprietaire_id": self.proprietaire.id},
+            ),
             {
                 "immatriculation": "XXX-YYY",
                 "modele": "Peugeot 308",
@@ -312,13 +359,25 @@ class TestProprietaireVehiculeUpdateView(ClientTestCase):
         )
 
         resp = self.proprietaire_client.get(
-            f"/relais/proprietaire/{self.proprietaire.id}/vehicules/{vehicule.numero}",
+            reverse(
+                "vehicules-relais.proprietaire.vehicule.edit",
+                kwargs={
+                    "proprietaire_id": self.proprietaire.id,
+                    "vehicule_numero": vehicule.numero,
+                },
+            ),
         )
         self.assertEqual(resp.status_code, 200)
 
         commune = Commune.objects.first()
         resp = self.proprietaire_client.post(
-            f"/relais/proprietaire/{self.proprietaire.id}/vehicules/{vehicule.numero}",
+            reverse(
+                "vehicules-relais.proprietaire.vehicule.edit",
+                kwargs={
+                    "proprietaire_id": self.proprietaire.id,
+                    "vehicule_numero": vehicule.numero,
+                },
+            ),
             {
                 "immatriculation": "XXX-YYY",
                 "modele": "Peugeot 308",
@@ -346,7 +405,13 @@ class TestProprietaireVehiculeUpdateView(ClientTestCase):
             numero="94", libelle="Val de Marne"
         )
         resp = self.proprietaire_client.post(
-            f"/relais/proprietaire/{self.proprietaire.id}/vehicules/{vehicule.numero}",
+            reverse(
+                "vehicules-relais.proprietaire.vehicule.edit",
+                kwargs={
+                    "proprietaire_id": self.proprietaire.id,
+                    "vehicule_numero": vehicule.numero,
+                },
+            ),
             {
                 "immatriculation": "XXX-YYY",
                 "modele": "Peugeot 308",
@@ -372,12 +437,24 @@ class TestProprietaireVehiculeDeleteView(ClientTestCase):
         )
 
         resp = self.proprietaire_client.get(
-            f"/relais/proprietaire/{self.proprietaire.id}/vehicules/{vehicule.numero}/supprimer"
+            reverse(
+                "vehicules-relais.proprietaire.vehicule.delete",
+                kwargs={
+                    "proprietaire_id": self.proprietaire.id,
+                    "vehicule_numero": vehicule.numero,
+                },
+            )
         )
         self.assertEqual(resp.status_code, 200)
 
         resp = self.proprietaire_client.post(
-            f"/relais/proprietaire/{self.proprietaire.id}/vehicules/{vehicule.numero}/supprimer"
+            reverse(
+                "vehicules-relais.proprietaire.vehicule.delete",
+                kwargs={
+                    "proprietaire_id": self.proprietaire.id,
+                    "vehicule_numero": vehicule.numero,
+                },
+            )
         )
         self.assertEqual(resp.status_code, 302)
         vehicule.refresh_from_db()
@@ -399,12 +476,24 @@ class TestProprietaireVehiculeDeleteView(ClientTestCase):
         )
 
         resp = prefecture_client.get(
-            f"/relais/proprietaire/{self.proprietaire.id}/vehicules/{vehicule.numero}/supprimer"
+            reverse(
+                "vehicules-relais.proprietaire.vehicule.delete",
+                kwargs={
+                    "proprietaire_id": self.proprietaire.id,
+                    "vehicule_numero": vehicule.numero,
+                },
+            )
         )
         self.assertEqual(resp.status_code, 200)
 
         resp = prefecture_client.post(
-            f"/relais/proprietaire/{self.proprietaire.id}/vehicules/{vehicule.numero}/supprimer"
+            reverse(
+                "vehicules-relais.proprietaire.vehicule.delete",
+                kwargs={
+                    "proprietaire_id": self.proprietaire.id,
+                    "vehicule_numero": vehicule.numero,
+                },
+            )
         )
         self.assertEqual(resp.status_code, 302)
         vehicule.refresh_from_db()
@@ -419,7 +508,13 @@ class TestProprietaireVehiculeRecepisseView(ClientTestCase):
             departement=departement,
         )
         resp = self.admin_client.get(
-            f"/relais/proprietaire/{self.proprietaire.id}/vehicules/{vehicule.numero}/recepisse"
+            reverse(
+                "vehicules-relais.proprietaire.vehicule.recepisse",
+                kwargs={
+                    "proprietaire_id": self.proprietaire.id,
+                    "vehicule_numero": vehicule.numero,
+                },
+            )
         )
         self.assertEqual(resp.status_code, 200)
 
