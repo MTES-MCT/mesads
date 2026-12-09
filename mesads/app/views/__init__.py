@@ -11,7 +11,6 @@ from .ads_manager import (  # noqa: F401
     ADSManagerArreteDeleteView,
     ADSManagerArreteUpdateView,
     ADSManagerArreteView,
-    ADSManagerAutocompleteView,
     ADSManagerView,
 )
 from .ads_manager_admin import (  # noqa: F401
@@ -39,7 +38,6 @@ from .consultation_ads_views import (  # noqa: F401
     ConsultationInscriptionListeAttenteView,
     ExportADSPDFView,
 )
-from .dashboards import DashboardsView  # noqa: F401
 from .liste_attente import (  # noqa: F401
     ArchivageConfirmationView,
     ArchivageInscriptionListeAttenteView,

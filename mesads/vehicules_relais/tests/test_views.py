@@ -5,6 +5,7 @@ from pypdf import PdfReader
 
 from mesads.app.models import ADSManagerAdministrator, DemandeGestionPrefecture
 from mesads.fradm.models import Commune, Prefecture
+from mesads.fradm.tests.factories import PrefectureFactory
 from mesads.vehicules_relais.models import Proprietaire, Vehicule
 
 from .unittest import ClientTestCase
@@ -28,92 +29,43 @@ class TestSearchView(ClientTestCase):
         self.assertTrue(resp.context["is_proprietaire"])
 
     def test_search(self):
-        ain = Prefecture.objects.get(numero="01")
-        paris = Prefecture.objects.get(numero="75")
+        resp = self.admin_client.get(
+            f"/relais/consulter?departement={self.prefecture.id}"
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["object_list"].count(), 4)
 
-        # Paris
-        v1 = Vehicule.objects.create(
-            numero="75-01",
-            proprietaire=self.proprietaire,
-            departement=paris,
-            immatriculation="abc-abc-abc",
-            modele="Range rover",
-            motorisation="essence",
-            date_mise_circulation=datetime.date(2020, 5, 1),
-            nombre_places=4,
-            pmr=True,
-            commune_localisation=None,
-        )
-        v1.save()
-        v2 = Vehicule.objects.create(
-            numero="75-02",
-            proprietaire=self.proprietaire,
-            departement=paris,
-            immatriculation="def-def-def",
-            modele="Range rover",
-            motorisation="essence",
-            date_mise_circulation=datetime.date(2020, 5, 1),
-            nombre_places=4,
-            pmr=True,
-            commune_localisation=None,
-        )
-        v2.save()
-        # Ain
-        v3 = Vehicule.objects.create(
-            numero="01-01",
-            proprietaire=self.proprietaire,
-            departement=ain,
-            immatriculation=v1.immatriculation,
-            modele="Range rover",
-            motorisation="essence",
-            date_mise_circulation=datetime.date(2020, 5, 1),
-            nombre_places=4,
-            pmr=True,
-            commune_localisation=None,
-        )
-        v3.save()
-
-        # 1 vehicule in Ain
-        resp = self.admin_client.get(f"/relais/consulter?departement={ain.id}")
+        # 1 vehicules in Gironde
+        resp = self.admin_client.get(f"/relais/consulter?departement={self.gironde.id}")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 1)
-
-        # 2 vehicules in Paris
-        resp = self.admin_client.get(f"/relais/consulter?departement={paris.id}")
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.context["object_list"].count(), 2)
-
-        # 2 vehicule with this immatriculation
-        resp = self.admin_client.get(
-            f"/relais/consulter?immatriculation={v3.immatriculation}"
-        )
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.context["object_list"].count(), 2)
-
-        # Ensure dashes are ignored
-        resp = self.admin_client.get(
-            f"/relais/consulter?immatriculation={v3.immatriculation.replace('-', '')}"
-        )
-        self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.context["object_list"].count(), 2)
 
         # 1 vehicule with this immatriculation
         resp = self.admin_client.get(
-            f"/relais/consulter?immatriculation={v2.immatriculation}"
+            f"/relais/consulter?immatriculation={self.vehicule_1.immatriculation}"
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 1)
 
-        # 1 vehicule with this immatriculation in Paris
+        # Ensure dashes are ignored
+        url = (
+            "/relais/consulter?immatriculation="
+            f"{self.vehicule_1.immatriculation.replace('-', '')}"
+        )
+        resp = self.admin_client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["object_list"].count(), 1)
+
+        # 1 vehicule with this immatriculation in Ain
         resp = self.admin_client.get(
-            f"/relais/consulter?immatriculation={v1.immatriculation}&departement={paris.id}"
+            f"/relais/consulter?immatriculation={self.vehicule_1.immatriculation}&departement={self.prefecture.id}"
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 1)
 
     def test_ordering(self):
         """Ensure vehicules are ordered by numero"""
-        paris = Prefecture.objects.get(numero="75")
+        paris = PrefectureFactory(numero="75")
 
         resp = self.admin_client.get(f"/relais/consulter?departement={paris.id}")
         self.assertEqual(resp.status_code, 200)
@@ -249,7 +201,7 @@ class TestProprietaireDetailView(ClientTestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["object_list"].count(), 0)
 
-        paris = Prefecture.objects.filter(numero="75").get()
+        paris = PrefectureFactory(numero="75")
         for numero in (
             "75-01",
             "75-02",

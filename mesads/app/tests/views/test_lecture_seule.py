@@ -24,12 +24,12 @@ from mesads.unittest import ClientTestCase
 class TestLectureSeule(ClientTestCase):
     def setUp(self):
         super().setUp()
-        self.ads = ADSFactory(ads_manager=self.ads_manager_city35)
+        self.ads = ADSFactory(ads_manager=self.ads_manager_commune)
         self.entree = EntreeRegistreTransactionFactory(
             ads=self.ads, statut=EntreeRegistreTransaction.ENREGISTREE
         )
         self.inscription = InscriptionListeAttenteFactory(
-            ads_manager=self.ads_manager_city35
+            ads_manager=self.ads_manager_commune
         )
 
         # Objets d'un gestionnaire rattaché à une autre préfecture.
@@ -41,7 +41,7 @@ class TestLectureSeule(ClientTestCase):
         )
 
     def manager_kwargs(self, **kwargs):
-        return {"manager_id": self.ads_manager_city35.id, **kwargs}
+        return {"manager_id": self.ads_manager_commune.id, **kwargs}
 
     def urls_consultation(self):
         return {
@@ -76,9 +76,9 @@ class TestLectureSeule(ClientTestCase):
 
     def test_consultation_accessible_en_lecture(self):
         for client_name, client in (
-            ("prefecture", self.ads_manager_administrator_35_client),
+            ("prefecture", self.client_prefecture),
             ("staff", self.admin_client),
-            ("gestionnaire", self.ads_manager_city35_client),
+            ("gestionnaire", self.client_gestionnaire),
         ):
             for name, url in self.urls_consultation().items():
                 with self.subTest(client=client_name, url=name):
@@ -93,7 +93,7 @@ class TestLectureSeule(ClientTestCase):
 
     def test_ecriture_refusee_hors_gestionnaire(self):
         for client_name, client in (
-            ("prefecture", self.ads_manager_administrator_35_client),
+            ("prefecture", self.client_prefecture),
             ("staff", self.admin_client),
         ):
             for name, url in self.urls_ecriture().items():
@@ -101,7 +101,7 @@ class TestLectureSeule(ClientTestCase):
                     self.assertEqual(client.get(url).status_code, HTTPStatus.NOT_FOUND)
 
     def test_prefecture_idor_objet_d_un_autre_gestionnaire(self):
-        client = self.ads_manager_administrator_35_client
+        client = self.client_prefecture
         for name, url in (
             (
                 "consultation-ads",
@@ -141,7 +141,7 @@ class TestLectureSeule(ClientTestCase):
         url = reverse("app.ads-manager.detail", kwargs=self.manager_kwargs())
 
         for client_name, client in (
-            ("prefecture", self.ads_manager_administrator_35_client),
+            ("prefecture", self.client_prefecture),
             ("staff", self.admin_client),
         ):
             with self.subTest(client=client_name):
@@ -150,18 +150,18 @@ class TestLectureSeule(ClientTestCase):
                 self.assertEqual(resp.status_code, HTTPStatus.NOT_FOUND)
                 self.assertFalse(
                     ADSManager.objects.get(
-                        id=self.ads_manager_city35.id
+                        id=self.ads_manager_commune.id
                     ).no_ads_declared
                 )
 
         # Gestionnaire d'une administration sans ADS : l'écriture est acceptée.
         manager_sans_ads = ADSManagerFactory()
         ADSManagerRequest.objects.create(
-            user=self.ads_manager_city35_user,
+            user=self.user_gestionnaire,
             ads_manager=manager_sans_ads,
             statut=ADSManagerRequest.ACCEPTE,
         )
-        resp = self.ads_manager_city35_client.post(
+        resp = self.client_gestionnaire.post(
             reverse(
                 "app.ads-manager.detail", kwargs={"manager_id": manager_sans_ads.id}
             ),
@@ -176,12 +176,12 @@ class TestLectureSeule(ClientTestCase):
         edition = f'href="{self.urls_ecriture()["entree"]}"'
         consultation = f'href="{self.urls_consultation()["entree"]}"'
 
-        resp = self.ads_manager_administrator_35_client.get(url)
+        resp = self.client_prefecture.get(url)
         self.assertFalse(resp.context["is_manager"])
         self.assertContains(resp, consultation)
         self.assertNotContains(resp, edition)
 
-        resp = self.ads_manager_city35_client.get(url)
+        resp = self.client_gestionnaire.get(url)
         self.assertTrue(resp.context["is_manager"])
         self.assertContains(resp, edition)
         self.assertNotContains(resp, consultation)
@@ -194,10 +194,10 @@ class TestLectureSeule(ClientTestCase):
         edition = f'href="{self.urls_ecriture()["entree"]}"'
         consultation = f'href="{self.urls_consultation()["entree"]}"'
 
-        resp = self.ads_manager_city35_client.get(url)
+        resp = self.client_gestionnaire.get(url)
         self.assertContains(resp, edition)
         self.assertNotContains(resp, consultation)
 
-        resp = self.ads_manager_administrator_35_client.get(url)
+        resp = self.client_prefecture.get(url)
         self.assertContains(resp, consultation)
         self.assertNotContains(resp, edition)

@@ -26,7 +26,7 @@ class TestADSUpdatesViewSet(ClientTestCase):
 
         # Two files, but only one for the admin user
         ADSUpdateFile.objects.create(user=self.admin_user)
-        ADSUpdateFile.objects.create(user=self.ads_manager_administrator_35_user)
+        ADSUpdateFile.objects.create(user=self.user_prefecture)
         resp = client.get("/api/ads-updates/")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["count"], 1)
@@ -171,7 +171,7 @@ class TestStatsGeoJSONPerPrefecture(ClientTestCase):
 
         # Create 3 ADS in departement 35
         ads_1 = ADS.objects.create(
-            number="1", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="1", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
         ADSUpdateLog.objects.create(
@@ -183,7 +183,7 @@ class TestStatsGeoJSONPerPrefecture(ClientTestCase):
         )
 
         ads_2 = ADS.objects.create(
-            number="2", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="2", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
         # Ne devrait pas être compté dans le pourcentage de vérification des ADS
@@ -202,7 +202,7 @@ class TestStatsGeoJSONPerPrefecture(ClientTestCase):
         log.save(update_fields=["update_at"])
 
         ads_3 = ADS.objects.create(
-            number="3", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="3", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
         # Ne devrait pas être compté dans le pourcentage de vérification des ADS
@@ -217,14 +217,14 @@ class TestStatsGeoJSONPerPrefecture(ClientTestCase):
 
         # ADS Sans log: ne devrait pas etre comptabilisée comme vérifiée
         ADS.objects.create(
-            number="4", ads_manager=self.ads_manager_city35, ads_in_use=True
+            number="4", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
         resp = client.get("/api/stats/geojson/per-prefecture/")
         self.assertEqual(resp.status_code, 200)
 
         for feature in resp.json()["features"]:
-            if feature["properties"]["code_insee"] == "35":
+            if feature["properties"]["code_insee"] == "01":
                 self.assertEqual(feature["properties"]["ads_count"], 4)
                 self.assertEqual(feature["properties"]["ads_completee_pourcentage"], 25)
             else:

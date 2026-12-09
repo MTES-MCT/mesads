@@ -18,7 +18,7 @@ class TestADSManagerRequestView(ClientTestCase):
         for client_name, client, expected_status in (
             ("anonymous", self.anonymous_client, 302),
             ("auth", self.auth_client, 200),
-            ("ads_manager 35", self.ads_manager_city35_client, 200),
+            ("ads_manager 35", self.client_gestionnaire, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
                 resp = client.get("/registre_ads/demande_gestion_ads/")
@@ -34,7 +34,7 @@ class TestADSManagerRequestView(ClientTestCase):
     def test_create_request_commune(self):
         resp = self.auth_client.post(
             "/registre_ads/demande_gestion_ads/",
-            {"commune": self.commune_melesse.id, "is_ads_manager": "on"},
+            {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(
@@ -60,7 +60,7 @@ class TestADSManagerRequestView(ClientTestCase):
         #
         resp = self.auth_client.post(
             "/registre_ads/demande_gestion_ads/",
-            {"commune": self.commune_melesse.id, "is_ads_manager": "on"},
+            {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(
@@ -76,43 +76,43 @@ class TestADSManagerRequestView(ClientTestCase):
         self.assertEqual(len(mail.outbox), 1)
 
     def test_create_commune_notification_false(self):
-        """The ADSManagerAdministrator of self.commune_melesse is linked to the
-        user ads_manager_administrator_35_user, which has a Notification object
+        """The ADSManagerAdministrator of self.commune is linked to the
+        user user_prefecture, which has a Notification object
         set to False: no email should be sent when a request is made."""
         Notification.objects.create(
-            user=self.ads_manager_administrator_35_user,
+            user=self.user_prefecture,
             ads_manager_requests=False,
         )
         self.auth_client.post(
             "/registre_ads/demande_gestion_ads/",
-            {"commune": self.commune_melesse.id, "is_ads_manager": "on"},
+            {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(len(mail.outbox), 0)
 
     def test_create_commune_notification_true(self):
-        """The ADSManagerAdministrator of self.commune_melesse is linked to the
-        user ads_manager_administrator_35_user, which has a Notification object
+        """The ADSManagerAdministrator of self.commune is linked to the
+        user user_prefecture, which has a Notification object
         set to False: an email should be sent when a request is made."""
         Notification.objects.create(
-            user=self.ads_manager_administrator_35_user,
+            user=self.user_prefecture,
             ads_manager_requests=True,
         )
         self.auth_client.post(
             "/registre_ads/demande_gestion_ads/",
-            {"commune": self.commune_melesse.id, "is_ads_manager": "on"},
+            {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(len(mail.outbox), 1)
 
     def test_create_commune_notification_empty(self):
         """
-        The ADSManagerAdministrator of self.commune_melesse is linked to the
-        user ads_manager_administrator_35_user,
+        The ADSManagerAdministrator of self.commune is linked to the
+        user user_prefecture,
         but no Notification is linked to the user.
         By default, we should send an email.
         """
         self.auth_client.post(
             "/registre_ads/demande_gestion_ads/",
-            {"commune": self.commune_melesse.id, "is_ads_manager": "on"},
+            {"commune": self.commune.id, "is_ads_manager": "on"},
         )
         self.assertEqual(len(mail.outbox), 1)
 
@@ -191,7 +191,7 @@ class TestADSManagerRequestView(ClientTestCase):
         """Test to create a request, but is_ads_manager is not checked."""
         resp = self.auth_client.post(
             "/registre_ads/demande_gestion_ads/",
-            {"commune": self.commune_melesse.id},
+            {"commune": self.commune.id},
         )
         self.assertEqual(resp.status_code, 200)
         self.assertIn("is_ads_manager", resp.context["form"].errors)

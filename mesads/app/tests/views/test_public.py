@@ -42,7 +42,7 @@ class TestHomepageView(ClientTestCase):
         self.assertIsNone(response.context.get("proprietaire_vehicule_relais"))
 
     def test_get_as_ads_manager(self):
-        response = self.ads_manager_city35_client.get("/")
+        response = self.client_gestionnaire.get("/")
 
         self.assertEqual(response.status_code, 200)
 
@@ -52,20 +52,20 @@ class TestHomepageView(ClientTestCase):
         self.assertTrue(response.context.get("manager_ads"))
         self.assertQuerySetEqual(
             response.context.get("requetes_gestionnaires"),
-            ADSManagerRequest.objects.filter(user=self.ads_manager_city35_user),
+            ADSManagerRequest.objects.filter(user=self.user_gestionnaire),
         )
 
         self.assertIsNone(response.context.get("proprietaire_vehicule_relais"))
 
     def test_get_as_administrator(self):
-        response = self.ads_manager_administrator_35_client.get("/")
+        response = self.client_prefecture.get("/")
 
         self.assertEqual(response.status_code, 200)
 
         self.assertTrue(response.context.get("administrateur_ads"))
         self.assertEqual(
             response.context.get("ads_manager_administrator"),
-            self.ads_manager_administrator_35,
+            self.ads_manager_administrator,
         )
 
         self.assertIsNone(response.context.get("manager_ads"))
@@ -118,14 +118,12 @@ class TestPlanSiteView(ClientTestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_get_as_ads_manager(self):
-        response = self.ads_manager_city35_client.get(reverse("app.plan_site"))
+        response = self.client_gestionnaire.get(reverse("app.plan_site"))
 
         self.assertEqual(response.status_code, 200)
 
     def test_get_as_administrator(self):
-        response = self.ads_manager_administrator_35_client.get(
-            reverse("app.plan_site")
-        )
+        response = self.client_prefecture.get(reverse("app.plan_site"))
 
         self.assertEqual(response.status_code, 200)
 
