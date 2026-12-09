@@ -35,6 +35,10 @@ class TestADSManagerAdminRequestsView(ClientTestCase):
         )
 
     def test_permissions(self):
+        url = reverse(
+            "app.ads-manager-admin.requests",
+            kwargs={"prefecture_id": self.ads_manager_administrator.prefecture_id},
+        )
         for client_name, client, expected_status in (
             ("admin", self.admin_client, 200),
             ("anonymous", self.anonymous_client, 404),
@@ -43,9 +47,7 @@ class TestADSManagerAdminRequestsView(ClientTestCase):
             ("ads_manager_admin 35", self.client_prefecture, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
-                resp = client.get(
-                    f"/espace-prefecture/{self.ads_manager_administrator.prefecture_id}/demandes-gestion/"
-                )
+                resp = client.get(url)
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_sort(self):
@@ -56,18 +58,29 @@ class TestADSManagerAdminRequestsView(ClientTestCase):
                 statut=ADSManagerRequest.EN_ATTENTE,
             )
         resp = self.client_prefecture.get(
-            f"/espace-prefecture/{self.ads_manager_administrator.prefecture_id}/demandes-gestion/",
+            reverse(
+                "app.ads-manager-admin.requests",
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture_id},
+            ),
         )
         self.assertEqual(resp.status_code, 200)
 
         resp = self.client_prefecture.get(
-            f"/espace-prefecture/{self.ads_manager_administrator.prefecture_id}/demandes-gestion/?sort=name",
+            reverse(
+                "app.ads-manager-admin.requests",
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture_id},
+            ),
+            {"sort": "name"},
         )
         self.assertEqual(resp.status_code, 200)
 
 
 class TestExportPrefecture(ClientTestCase):
     def test_permissions(self):
+        url = reverse(
+            "app.exports.prefecture",
+            kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
+        )
         for client_name, client, expected_status in (
             ("admin", self.admin_client, 200),
             ("anonymous", self.anonymous_client, 404),
@@ -76,13 +89,13 @@ class TestExportPrefecture(ClientTestCase):
             ("ads_manager_admin 35", self.client_prefecture, 200),
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
-                resp = client.get(
-                    f"/registre_ads/prefectures/{self.ads_manager_administrator.prefecture.id}/export"
-                )
+                resp = client.get(url)
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_get_404(self):
-        resp = self.client_prefecture.get("/registre_ads/prefectures/9999/export")
+        resp = self.client_prefecture.get(
+            reverse("app.exports.prefecture", kwargs={"prefecture_id": 9999})
+        )
         self.assertEqual(resp.status_code, 404)
 
     def test_export(self):
@@ -105,7 +118,10 @@ class TestExportPrefecture(ClientTestCase):
         )
 
         resp = self.client_prefecture.get(
-            f"/registre_ads/prefectures/{self.ads_manager_administrator.prefecture.id}/export"
+            reverse(
+                "app.exports.prefecture",
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
@@ -125,7 +141,10 @@ class TestExportPrefecture(ClientTestCase):
             ads_in_use=True,
         )
         resp = self.client_prefecture.get(
-            f"/registre_ads/prefectures/{self.ads_manager_administrator.prefecture.id}/export"
+            reverse(
+                "app.exports.prefecture",
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
@@ -145,7 +164,10 @@ class TestExportPrefecture(ClientTestCase):
             ads_in_use=True,
         )
         resp = self.client_prefecture.get(
-            f"/registre_ads/prefectures/{self.ads_manager_administrator.prefecture.id}/export"
+            reverse(
+                "app.exports.prefecture",
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
@@ -157,7 +179,10 @@ class TestExportPrefecture(ClientTestCase):
 class TestADSManagerAdminUpdatesView(ClientTestCase):
     def test_updates(self):
         resp = self.client_prefecture.get(
-            f"/espace-prefecture/{self.ads_manager_administrator.prefecture.id}/changements"
+            reverse(
+                "app.ads-manager-admin.updates",
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["updates"], [])
@@ -167,7 +192,10 @@ class TestADSManagerAdminUpdatesView(ClientTestCase):
             number="12346", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
         resp = self.client_gestionnaire.post(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{ads.id}",
+            reverse(
+                "app.ads.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id, "ads_id": ads.id},
+            ),
             {
                 "number": ads.id,
                 "certify": "true",
@@ -177,7 +205,10 @@ class TestADSManagerAdminUpdatesView(ClientTestCase):
         self.assertEqual(resp.status_code, 302)
 
         resp = self.client_prefecture.get(
-            f"/espace-prefecture/{self.ads_manager_administrator.prefecture.id}/changements"
+            reverse(
+                "app.ads-manager-admin.updates",
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["updates"]), 1)
@@ -185,7 +216,10 @@ class TestADSManagerAdminUpdatesView(ClientTestCase):
 
         # # Update the same ADS again
         resp = self.client_gestionnaire.post(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/ads/{ads.id}",
+            reverse(
+                "app.ads.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id, "ads_id": ads.id},
+            ),
             {
                 "number": ads.id,
                 "certify": "true",
@@ -195,7 +229,10 @@ class TestADSManagerAdminUpdatesView(ClientTestCase):
         self.assertEqual(resp.status_code, 302)
 
         resp = self.client_prefecture.get(
-            f"/espace-prefecture/{self.ads_manager_administrator.prefecture.id}/changements"
+            reverse(
+                "app.ads-manager-admin.updates",
+                kwargs={"prefecture_id": self.ads_manager_administrator.prefecture.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.context["updates"]), 1)

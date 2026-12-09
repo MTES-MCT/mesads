@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -13,12 +14,12 @@ class TestADSUpdatesViewSet(ClientTestCase):
         client = APIClient()
 
         # Not authenticated
-        resp = client.get("/api/ads-updates/")
+        resp = client.get(reverse("ads-updates-list"))
         self.assertEqual(resp.status_code, 401)
 
         # Authenticated, empty list
         client.force_authenticate(user=self.admin_user)
-        resp = client.get("/api/ads-updates/")
+        resp = client.get(reverse("ads-updates-list"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
             resp.json(), {"count": 0, "next": None, "previous": None, "results": []}
@@ -27,7 +28,7 @@ class TestADSUpdatesViewSet(ClientTestCase):
         # Two files, but only one for the admin user
         ADSUpdateFile.objects.create(user=self.admin_user)
         ADSUpdateFile.objects.create(user=self.user_prefecture)
-        resp = client.get("/api/ads-updates/")
+        resp = client.get(reverse("ads-updates-list"))
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["count"], 1)
 
@@ -39,7 +40,7 @@ class TestADSUpdatesViewSet(ClientTestCase):
             name="myfile.pdf", content=b"ADS_CONTENT", content_type="application/pdf"
         )
         resp = client.post(
-            "/api/ads-updates/",
+            reverse("ads-updates-list"),
             {
                 "update_file": update_file,
             },
@@ -162,7 +163,7 @@ class TestStatsGeoJSONPerPrefecture(ClientTestCase):
 
     def test_get_unauthorized(self):
         client = APIClient()
-        resp = client.get("/api/stats/geojson/per-prefecture/")
+        resp = client.get(reverse("api.stats.geojson.per-prefecture"))
         self.assertEqual(resp.status_code, 200)
 
     def test_get(self):
@@ -220,7 +221,7 @@ class TestStatsGeoJSONPerPrefecture(ClientTestCase):
             number="4", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
 
-        resp = client.get("/api/stats/geojson/per-prefecture/")
+        resp = client.get(reverse("api.stats.geojson.per-prefecture"))
         self.assertEqual(resp.status_code, 200)
 
         for feature in resp.json()["features"]:

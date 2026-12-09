@@ -22,17 +22,25 @@ class TestADSManagerView(ClientTestCase):
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
                 resp = client.get(
-                    f"/registre_ads/gestion/{self.ads_manager_commune.id}/"
+                    reverse(
+                        "app.ads-manager.detail",
+                        kwargs={"manager_id": self.ads_manager_commune.id},
+                    )
                 )
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_get_404(self):
-        resp = self.client_gestionnaire.get("/registre_ads/gestion/99999/")
+        resp = self.client_gestionnaire.get(
+            reverse("app.ads-manager.detail", kwargs={"manager_id": 99999})
+        )
         self.assertEqual(resp.status_code, 404)
 
     def test_get(self):
         resp = self.client_gestionnaire.get(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/"
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            )
         )
         self.assertEqual(self.ads_manager_commune, resp.context["ads_manager"])
 
@@ -72,43 +80,71 @@ class TestADSManagerView(ClientTestCase):
 
         # Immatriculatin plate, returns first ADS
         resp = self.client_gestionnaire.get(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/?search=imm4tricul4tion"
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
+            {"search": "imm4tricul4tion"},
         )
         self.assertEqual(list(resp.context["ads_list"].all()), [ads1])
 
         # Owner firstname/lastname, returns second ADS
         resp = self.client_gestionnaire.get(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/?search=bob dyla"
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
+            {"search": "bob dyla"},
         )
         self.assertEqual(list(resp.context["ads_list"].all()), [ads2])
 
         # Owner SIRET, return third ADS
         resp = self.client_gestionnaire.get(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/?search=123123123"
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
+            {"search": "123123123"},
         )
         self.assertEqual(list(resp.context["ads_list"].all()), [ads3])
 
         # User SIRET, return ADS 4
         resp = self.client_gestionnaire.get(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/?search=22222222222222"
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
+            {"search": "22222222222222"},
         )
         self.assertEqual(list(resp.context["ads_list"].all()), [ads4])
 
         # User name, return ADS 3
         resp = self.client_gestionnaire.get(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/?search=Henri SUPER"
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
+            {"search": "Henri SUPER"},
         )
         self.assertEqual(list(resp.context["ads_list"].all()), [ads3])
 
         # CPAM accepted true, return ads 1
         resp = self.client_gestionnaire.get(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/?accepted_cpam=on"
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
+            {"accepted_cpam": "on"},
         )
         self.assertEqual(list(resp.context["ads_list"].all()), [ads1])
 
         # CPAM accepted any, and no filters, return all
         resp = self.client_gestionnaire.get(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/?search=&accepted_cpam="
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
+            {"search": "", "accepted_cpam": ""},
         )
         self.assertEqual(list(resp.context["ads_list"].all()), [ads1, ads2, ads3, ads4])
 
@@ -116,7 +152,10 @@ class TestADSManagerView(ClientTestCase):
         # Set the flag "no_ads_declared" for an administration that has no ADS
         self.assertFalse(self.ads_manager_commune.no_ads_declared)
         resp = self.client_gestionnaire.post(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/",
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
             {
                 "no_ads_declared": "on",
             },
@@ -127,7 +166,10 @@ class TestADSManagerView(ClientTestCase):
 
         # Remove the flag
         resp = self.client_gestionnaire.post(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/",
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
         )
         self.assertEqual(resp.status_code, 302)
         self.ads_manager_commune.refresh_from_db()
@@ -141,7 +183,10 @@ class TestADSManagerView(ClientTestCase):
             number="12346", ads_manager=self.ads_manager_commune, ads_in_use=True
         )
         resp = self.client_gestionnaire.post(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/",
+            reverse(
+                "app.ads-manager.detail",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            ),
             {
                 "no_ads_declared": "on",
             },
@@ -161,7 +206,10 @@ class TestExportADSManager(ClientTestCase):
         ):
             with self.subTest(client_name=client_name, expected_status=expected_status):
                 resp = client.get(
-                    f"/registre_ads/gestion/{self.ads_manager_commune.id}/export"
+                    reverse(
+                        "app.exports.ads-manager",
+                        kwargs={"manager_id": self.ads_manager_commune.id},
+                    )
                 )
                 self.assertEqual(resp.status_code, expected_status)
 
@@ -185,7 +233,10 @@ class TestExportADSManager(ClientTestCase):
         )
 
         resp = self.client_gestionnaire.get(
-            f"/registre_ads/gestion/{self.ads_manager_commune.id}/export"
+            reverse(
+                "app.exports.ads-manager",
+                kwargs={"manager_id": self.ads_manager_commune.id},
+            )
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(
@@ -252,7 +303,9 @@ class TestADSManagerDecreeView(ClientTestCase):
                 self.assertEqual(resp.status_code, expected_status)
 
     def test_get_404(self):
-        resp = self.client_gestionnaire.get("/registre_ads/gestion/99999/arrete")
+        resp = self.client_gestionnaire.get(
+            reverse("app.ads-manager.decree.detail", kwargs={"manager_id": 99999})
+        )
         self.assertEqual(resp.status_code, 404)
 
     def test_get(self):

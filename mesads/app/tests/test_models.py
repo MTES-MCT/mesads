@@ -34,14 +34,14 @@ class TestADSManager(ClientTestCase):
         self.assertIn(self.commune.libelle, str(self.ads_manager_commune))
 
     def test_validate_no_ads_declared(self):
-        self.assertIsNone(validate_no_ads_declared(self.ads_manager_commune, True))
-        self.assertIsNone(validate_no_ads_declared(self.ads_manager_commune, False))
+        validate_no_ads_declared(self.ads_manager_commune, True)
+        validate_no_ads_declared(self.ads_manager_commune, False)
 
         ADS(
             number="12345", ads_manager=self.ads_manager_commune, ads_in_use=True
         ).save()
 
-        self.assertIsNone(validate_no_ads_declared(self.ads_manager_commune, False))
+        validate_no_ads_declared(self.ads_manager_commune, False)
         self.assertRaises(
             ValidationError, validate_no_ads_declared, self.ads_manager_commune, True
         )

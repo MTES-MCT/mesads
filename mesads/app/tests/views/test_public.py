@@ -91,19 +91,19 @@ class TestHomepageView(ClientTestCase):
 
 class TestFAQView(ClientTestCase):
     def test_get(self):
-        resp = self.client.get("/faq")
+        resp = self.client.get(reverse("app.faq"))
         self.assertEqual(resp.status_code, 200)
 
 
 class TestStatsView(ClientTestCase):
     def test_get(self):
-        resp = self.anonymous_client.get("/chiffres-cles")
+        resp = self.anonymous_client.get(reverse("app.stats"))
         self.assertEqual(resp.status_code, 200)
 
 
 class TestReglementationView(ClientTestCase):
     def test_get(self):
-        resp = self.anonymous_client.get("/reglementation")
+        resp = self.anonymous_client.get(reverse("app.reglementation"))
         self.assertEqual(resp.status_code, 200)
 
 
