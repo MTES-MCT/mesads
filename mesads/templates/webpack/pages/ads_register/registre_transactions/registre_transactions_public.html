@@ -24,8 +24,6 @@
             <table id="table-0">
               <thead>
                 <tr>
-                  <th>Date de la transaction </th>
-                  <th>Numéro de l'ADS</th>
                   <th>Montant de la transaction</th>
                   <th>Ancien titulaire</th>
                   <th>Nouveau titulaire</th>
@@ -35,8 +33,6 @@
               <tbody>
                 {% for entree in entrees %}
                   <tr id="entree-{{forloop.counter}}" data-row-key="{{forloop.counter}}">
-                    <td>{{entree.date_transaction|default_if_none:""}}</td>
-                    <td>{{entree.ads.number}}</td>
                     <td>{{entree.montant_transaction|default_if_none:""}}</td>
                     <td>{{entree.ancien_exploitant}}</td>
                     <td>{{entree.nouvel_exploitant}}</td>
