@@ -784,7 +784,7 @@ class TestRestaurationInscriptionView(ClientTestCase):
         inscription = InscriptionListeAttenteFactory(
             ads_manager=self.ads_manager,
             deleted_at=timezone.now(),
-            motif_archivage=InscriptionListeAttente.ABSENCE_REPONSE,
+            motif_archivage=InscriptionListeAttente.AUTRE,
             commentaire="Demande archivée",
         )
         assert InscriptionListeAttente.objects.count() == 0
@@ -818,7 +818,7 @@ class TestRestaurationInscriptionView(ClientTestCase):
         inscription = InscriptionListeAttenteFactory(
             ads_manager=ads_manager,
             deleted_at=timezone.now(),
-            motif_archivage=InscriptionListeAttente.ABSENCE_REPONSE,
+            motif_archivage=InscriptionListeAttente.AUTRE,
             commentaire="Demande archivée",
         )
         assert InscriptionListeAttente.objects.count() == 0
