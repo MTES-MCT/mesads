@@ -243,3 +243,58 @@ def test_user_admin_ads_manager_request_filter(
     results = set(response.context["cl"].result_list)
     assert accepted not in results
     assert {refused, without} <= results
+
+
+@pytest.mark.django_db
+def test_user_admin_proconnect_filter(admin_client, user_factory):
+    linked = user_factory(
+        email="linked@example.com",
+        proconnect_sub="11111111-1111-4111-8111-111111111111",
+    )
+    legacy = user_factory(email="legacy@example.com", proconnect_sub=None)
+
+    url = reverse("admin:users_user_changelist")
+
+    response = admin_client.get(url, {"with_proconnect": "yes"})
+    assert response.status_code == 200
+    results = set(response.context["cl"].result_list)
+    assert linked in results
+    assert legacy not in results
+
+    response = admin_client.get(url, {"with_proconnect": "no"})
+    assert response.status_code == 200
+    results = set(response.context["cl"].result_list)
+    assert legacy in results
+    assert linked not in results
+
+
+@pytest.mark.django_db
+def test_user_admin_allow_proconnect_link_action(admin_client, user_factory):
+    legacy = user_factory(email="legacy@example.com", proconnect_sub=None)
+    already_allowed = user_factory(
+        email="allowed@example.com", proconnect_sub=None, proconnect_link_allowed=True
+    )
+    linked = user_factory(
+        email="linked@example.com",
+        proconnect_sub="11111111-1111-4111-8111-111111111111",
+    )
+
+    response = admin_client.post(
+        reverse("admin:users_user_changelist"),
+        {
+            "action": "allow_proconnect_link",
+            "_selected_action": [legacy.pk, already_allowed.pk, linked.pk],
+        },
+    )
+
+    assert response.status_code == 302
+    legacy.refresh_from_db()
+    linked.refresh_from_db()
+    assert legacy.proconnect_link_allowed is True
+    assert linked.proconnect_link_allowed is False
+
+    entries = PermissionAuditEntry.objects.all()
+    assert [(e.target_user, e.action) for e in entries] == [
+        (legacy, PermissionAuditEntry.Action.PROCONNECT_LINK_ALLOWED)
+    ]
+    assert entries[0].actor.email == "admin@example.com"

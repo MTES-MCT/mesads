@@ -1,7 +1,7 @@
 import csv
 from datetime import date, timedelta
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.db.models import Count, F, Q
 from django.db.models.functions import Collate
@@ -82,6 +82,24 @@ class ProprietaireFilter(admin.SimpleListFilter):
             return queryset.filter(proprietaire__isnull=True)
 
 
+class ProConnectFilter(admin.SimpleListFilter):
+    title = "Compte rattaché à ProConnect"
+
+    parameter_name = "with_proconnect"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("yes", "Oui"),
+            ("no", "Non"),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == "yes":
+            return queryset.filter(proconnect_sub__isnull=False)
+        elif self.value() == "no":
+            return queryset.filter(proconnect_sub__isnull=True)
+
+
 class LastLoginFilter(admin.SimpleListFilter):
     title = "Date de la dernière connexion"
 
@@ -125,9 +143,13 @@ class UserAdmin(BaseUserAdmin):
         ADSManagerRequestFilter,
         ADSManagerAdministratorFilter,
         ProprietaireFilter,
+        ProConnectFilter,
+        "proconnect_link_allowed",
         ("last_login", admin.EmptyFieldListFilter),
         LastLoginFilter,
     )
+
+    actions = ("allow_proconnect_link",)
 
     fieldsets = []
 
@@ -199,6 +221,37 @@ class UserAdmin(BaseUserAdmin):
                 obj,
                 actor=request.user,
                 request=request,
+            )
+
+    @admin.action(description="Autoriser le rattachement ProConnect par email")
+    def allow_proconnect_link(self, request, queryset):
+        # Même règle que dans le formulaire : l'autorisation n'a de sens que
+        # pour un compte qui n'est pas encore rattaché à ProConnect.
+        users = list(
+            queryset.filter(proconnect_sub__isnull=True, proconnect_link_allowed=False)
+        )
+        for user in users:
+            user.proconnect_link_allowed = True
+            user.save(update_fields=["proconnect_link_allowed"])
+            log_permission_change(
+                PermissionAuditEntry.Action.PROCONNECT_LINK_ALLOWED,
+                user,
+                actor=request.user,
+                request=request,
+            )
+
+        skipped = queryset.count() - len(users)
+        self.message_user(
+            request,
+            f"{len(users)} compte(s) autorisé(s) au rattachement ProConnect.",
+            messages.SUCCESS,
+        )
+        if skipped:
+            self.message_user(
+                request,
+                f"{skipped} compte(s) ignoré(s) : déjà rattaché(s) à ProConnect "
+                "ou déjà autorisé(s).",
+                messages.WARNING,
             )
 
     def pro_connect(self, obj):
