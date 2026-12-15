@@ -2,6 +2,7 @@ from django.conf import settings
 
 from mesads.app.models import (
     ADSManagerRequest,
+    DemandeAcces,
     DemandeAccesLectureSeule,
     DemandeGestionPrefecture,
 )
@@ -28,6 +29,16 @@ def user_roles(request):
         inspecteurs = request.user.demandes_acces_lecture_seule.filter(
             statut=DemandeAccesLectureSeule.ACCEPTE
         )
+        statuts_mes_acces = [DemandeAcces.ACCEPTE, DemandeAcces.EXPIRE]
+        context["afficher_mes_acces"] = (
+            request.user.ads_manager_requests.filter(
+                statut__in=statuts_mes_acces
+            ).exists()
+            or request.user.demandes_gestion_prefecture.filter(
+                statut__in=statuts_mes_acces
+            ).exists()
+        )
+
         if len(gestionnaire_prefecture):
             context["administrateur_ads"] = True
             context["ads_manager_administrator"] = (
