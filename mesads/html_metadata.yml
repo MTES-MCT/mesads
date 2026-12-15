@@ -61,11 +61,8 @@ urls:
   password_change_done:
     missing: true
 
-  users_user_export_gestionnaire:
-    missing: true
-
-  users_user_export_taxis_relais:
-    missing: true
+  users_user_export_user:
+    missing: true # Not HTML view
 
   app.note-service:
     missing: true
