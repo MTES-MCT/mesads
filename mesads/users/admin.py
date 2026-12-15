@@ -2,10 +2,12 @@ import csv
 from datetime import date, timedelta
 
 from django.contrib import admin, messages
+from django.contrib.admin.options import IncorrectLookupParameters
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, F, Q
 from django.db.models.functions import Collate
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
 from django.template.loader import render_to_string
 from django.urls import path, reverse
 from django.utils.html import format_html
@@ -264,79 +266,61 @@ class UserAdmin(BaseUserAdmin):
         urls = super().get_urls()
         custom_urls = [
             path(
-                "export-gestionnaires/",
-                self.admin_site.admin_view(self.export_gestionnaire),
-                name=f"{User._meta.app_label}_{User._meta.model_name}_export_gestionnaire",
-            ),
-            path(
-                "export-taxis-relais/",
-                self.admin_site.admin_view(self.export_taxis_relais),
-                name=f"{User._meta.app_label}_{User._meta.model_name}_export_taxis_relais",
+                "export-users/",
+                self.admin_site.admin_view(self.export_user),
+                name=f"{User._meta.app_label}_{User._meta.model_name}_export_user",
             ),
         ]
         return custom_urls + urls
 
-    def export_gestionnaire(self, request):
+    def export_user(self, request):
         """
-        Vue qui renvoie le CSV des emails des Users reliés à un ADSManager
-        via un ADSManagerRequest(statut=ADSManagerRequest.ACCEPTE).
+        Vue qui renvoie le CSV des emails des Users correspondant aux filtres
+        (et à la recherche) actuellement appliqués sur la liste des
+        utilisateurs. Les paramètres de la liste sont transmis tels quels dans
+        la query string.
         """
-        qs = (
-            self.get_queryset(request)
-            .filter(
-                ads_manager_requests__statut=ADSManagerRequest.ACCEPTE, is_active=True
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+        try:
+            changelist = self.get_changelist_instance(request)
+        except IncorrectLookupParameters:
+            return HttpResponseRedirect(
+                reverse(
+                    f"admin:{User._meta.app_label}_{User._meta.model_name}_changelist"
+                )
+                + "?e=1"
             )
-            .distinct()
+
+        emails = (
+            changelist.get_queryset(request)
+            .order_by("email")
             .values_list("email", flat=True)
+            .distinct()
         )
 
         response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = (
-            'attachment; filename="users_gestionnaires.csv"'
-        )
+        response["Content-Disposition"] = 'attachment; filename="users.csv"'
         writer = csv.writer(response)
         writer.writerow(["email"])
-        for user in qs:
-            if user:
-                writer.writerow([user])
-        return response
-
-    def export_taxis_relais(self, request):
-        """
-        Vue qui renvoie le CSV des emails des Users avec
-        un espace propriétaire de taxis relais.
-        """
-        qs = (
-            self.get_queryset(request)
-            .filter(proprietaire__isnull=False, is_active=True)
-            .distinct()
-            .values_list("email", flat=True)
-        )
-
-        response = HttpResponse(content_type="text/csv")
-        response["Content-Disposition"] = (
-            'attachment; filename="users_taxis_relais.csv"'
-        )
-        writer = csv.writer(response)
-        writer.writerow(["email"])
-        for user in qs:
-            if user:
-                writer.writerow([user])
+        for email in emails:
+            if email:
+                writer.writerow([email])
         return response
 
     def changelist_view(self, request, extra_context=None):
         """
-        On passe l’URL du bouton au template.
+        On passe au template l’URL du bouton d’export, avec les filtres
+        actuellement appliqués sur la liste.
         """
         extra_context = extra_context or {}
         export_url = reverse(
-            f"admin:{User._meta.app_label}_{User._meta.model_name}_export_gestionnaire"
+            f"admin:{User._meta.app_label}_{User._meta.model_name}_export_user"
         )
-        export_taxis_relais_url = reverse(
-            f"admin:{User._meta.app_label}_{User._meta.model_name}_export_taxis_relais"
-        )
-        extra_context["export_ads_accepted_url"] = export_url
-        extra_context["export_taxis_relais_url"] = export_taxis_relais_url
+        query_string = request.GET.urlencode()
+        if query_string:
+            export_url = f"{export_url}?{query_string}"
+        extra_context["export_users_url"] = export_url
         return super().changelist_view(request, extra_context=extra_context)
 
     def get_search_results(self, request, queryset, search_term):

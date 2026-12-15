@@ -298,3 +298,61 @@ def test_user_admin_allow_proconnect_link_action(admin_client, user_factory):
         (legacy, PermissionAuditEntry.Action.PROCONNECT_LINK_ALLOWED)
     ]
     assert entries[0].actor.email == "admin@example.com"
+
+
+def export_user_emails(admin_client, **params):
+    response = admin_client.get(reverse("admin:users_user_export_user"), params)
+    assert response.status_code == 200
+    assert response["Content-Type"] == "text/csv"
+    lines = response.content.decode().splitlines()
+    assert lines[0] == "email"
+    return lines[1:]
+
+
+@pytest.mark.django_db
+def test_user_admin_export_user_applies_filters(
+    admin_client, user_factory, ads_manager_request_factory, ads_manager
+):
+    gestionnaire = user_factory(email="gestionnaire@example.com")
+    inactive = user_factory(email="inactive@example.com", is_active=False)
+    user_factory(email="other@example.com")
+    ads_manager_request_factory(
+        gestionnaire, ads_manager, statut=ADSManagerRequest.ACCEPTE
+    )
+    ads_manager_request_factory(inactive, ads_manager, statut=ADSManagerRequest.ACCEPTE)
+
+    assert export_user_emails(admin_client, with_adsmanagerrequest="yes") == [
+        "gestionnaire@example.com",
+        "inactive@example.com",
+    ]
+    assert export_user_emails(
+        admin_client, with_adsmanagerrequest="yes", is_active__exact="1"
+    ) == ["gestionnaire@example.com"]
+
+
+@pytest.mark.django_db
+def test_user_admin_export_user_applies_search(admin_client, user_factory):
+    user_factory(email="alice@example.com")
+    user_factory(email="bob@example.com")
+
+    assert export_user_emails(admin_client, q="alice") == ["alice@example.com"]
+
+
+@pytest.mark.django_db
+def test_user_admin_export_user_without_filters(admin_client, user_factory):
+    user_factory(email="alice@example.com")
+
+    assert {"admin@example.com", "alice@example.com"} <= set(
+        export_user_emails(admin_client)
+    )
+
+
+@pytest.mark.django_db
+def test_user_admin_changelist_export_link_keeps_filters(admin_client):
+    response = admin_client.get(
+        reverse("admin:users_user_changelist"), {"with_proconnect": "yes"}
+    )
+
+    assert response.status_code == 200
+    export_url = reverse("admin:users_user_export_user") + "?with_proconnect=yes"
+    assert export_url.encode() in response.content
