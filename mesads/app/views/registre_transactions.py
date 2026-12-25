@@ -15,7 +15,7 @@ from django.views.generic import (
     UpdateView,
     View,
 )
-from docxtpl import DocxTemplate
+from docform import DocxTemplate
 from reversion.views import RevisionMixin
 
 from mesads.common.context_mixins import ADSManagerMixin
