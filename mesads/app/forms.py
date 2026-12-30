@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from mesads.app.services.liste_attente import set_next_date_fin_validite
+from mesads.common.api_insee import validate_siren
 from mesads.common.validators import validate_file_size, validate_file_type
 from mesads.fradm.forms import FrenchAdministrationForm
 from mesads.fradm.models import EPCI, Aeroport, Commune, Prefecture
@@ -26,7 +27,6 @@ from .models import (
     DemandeGestionPrefecture,
     EntreeRegistreTransaction,
     InscriptionListeAttente,
-    validate_siren,
 )
 from .widgets import BooleanSelect
 

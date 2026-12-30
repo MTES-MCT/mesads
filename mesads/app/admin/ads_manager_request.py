@@ -54,6 +54,9 @@ class ADSManagerRequestAdmin(VersionAdmin):
         "last_renew",
         "notified",
         "demande_renouvellement",
+        "siret_proconnect",
+        "verification_siret",
+        "verification_siret_details",
     )
 
     def save_model(self, request, obj, form, change):
