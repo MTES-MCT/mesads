@@ -30,6 +30,17 @@ from mesads.app.models import (
 )
 from mesads.common.context_mixins import ADSManagerMixin
 from mesads.fradm.models import EPCI, Aeroport, Commune, Prefecture
+from mesads.users.models import ReadOnlyAccessAuditEntry
+
+CRITERES_RECHERCHE = (
+    "departement",
+    "commune",
+    "ads_aeroport",
+    "immatriculation",
+    "conducteur",
+    "siret",
+    "numero",
+)
 
 
 class ConsultationADSSearchView(ListView):
@@ -40,7 +51,7 @@ class ConsultationADSSearchView(ListView):
     def get_initial(self):
         departement = self.request.GET.get("departement")
 
-        if not self.request.GET and self.request.user.prefecture_consultation.id:
+        if not self.request.GET and self.request.user.prefecture_consultation:
             departement = self.request.user.prefecture_consultation.id
 
         return {
@@ -67,6 +78,16 @@ class ConsultationADSSearchView(ListView):
             )
         ):
             return ADS.objects.none()
+
+        ReadOnlyAccessAuditEntry.objects.create(
+            user=self.request.user,
+            action=ReadOnlyAccessAuditEntry.Action.SEARCH,
+            criteres={
+                field: filters.get(field)
+                for field in CRITERES_RECHERCHE
+                if filters.get(field)
+            },
+        )
 
         qs = ADS.objects.all()
         departement = filters.get("departement")
@@ -174,6 +195,15 @@ class ConsultationADSView(DetailView):
     model = ADS
     pk_url_kwarg = "ads_id"
 
+    def get_object(self, queryset=None):
+        ads = super().get_object(queryset)
+        ReadOnlyAccessAuditEntry.objects.create(
+            user=self.request.user,
+            action=ReadOnlyAccessAuditEntry.Action.VIEW,
+            ads=ads,
+        )
+        return ads
+
 
 class ConsultationADSPrefectureView(ADSManagerMixin, DetailView):
     template_name = (
@@ -219,6 +249,11 @@ class ExportADSPDFView(View):
 
     def get(self, request, *args, **kwargs):
         ads = get_object_or_404(ADS, id=kwargs["ads_id"])
+        ReadOnlyAccessAuditEntry.objects.create(
+            user=request.user,
+            action=ReadOnlyAccessAuditEntry.Action.EXPORT,
+            ads=ads,
+        )
 
         context = {"ads": ads}
 

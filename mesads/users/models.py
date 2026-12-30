@@ -298,6 +298,43 @@ class PermissionAuditEntry(models.Model):
         ordering = ("-created_at",)
 
 
+class ReadOnlyAccessAuditEntry(models.Model):
+    """Journal des accès des utilisateurs en lecture seule : recherches,
+    consultations et exports d'ADS."""
+
+    class Action(models.TextChoices):
+        SEARCH = ("search", "Recherche")
+        VIEW = ("view", "Consultation d'une ADS")
+        EXPORT = ("export", "Export d'une ADS")
+
+    created_at = models.DateTimeField("Date", auto_now_add=True, db_index=True)
+    action = models.CharField("Action", max_length=64, choices=Action.choices)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="read_only_access_audit_entries",
+        verbose_name="Utilisateur",
+    )
+    criteres = models.JSONField("Critères de recherche", default=dict, blank=True)
+    ads = models.ForeignKey(
+        "app.ADS",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="ADS concernée",
+    )
+
+    class Meta:
+        verbose_name = "Historique des accès en lecture seule"
+        verbose_name_plural = "Historiques des accès en lecture seule"
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"{self.get_action_display()} par {self.user} le {self.created_at}"
+
+
 class NoteUtilisateur(models.Model):
     MINIMUM_NOTE = 1
     MAXIMUM_NOTE = 5
