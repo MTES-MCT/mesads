@@ -18,7 +18,13 @@ from mesads.app.models import ADSManagerRequest, Notification
 from mesads.common.admin_filters import DateRangeFilter
 from mesads.vehicules_relais.models import Proprietaire
 
-from .models import NoteUtilisateur, PermissionAuditEntry, User, UserAuditEntry
+from .models import (
+    NoteUtilisateur,
+    PermissionAuditEntry,
+    ReadOnlyAccessAuditEntry,
+    User,
+    UserAuditEntry,
+)
 from .services import log_permission_change
 
 
@@ -495,6 +501,36 @@ class PermissionAuditEntryAdmin(admin.ModelAdmin):
                 | Q(actor_email_det__icontains=search_term)
             )
         return queryset, False
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ReadOnlyAccessAuditEntry)
+class ReadOnlyAccessAuditEntryAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "action", "user", "ads", "criteres")
+    list_filter = ("action", ("created_at", DateRangeFilter))
+    list_select_related = ("user", "ads")
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
+    raw_id_fields = ("user", "ads")
+    # user_email_det est une annotation ajoutée dans get_search_results.
+    search_fields = ("user_email_det",)
+    search_help_text = "Rechercher par email de l'utilisateur"
+
+    def get_search_results(self, request, queryset, search_term):
+        """The field User.email uses a non-deterministic collation, which makes
+        it impossible to perform a LIKE query on it.
+        """
+        if search_term:
+            queryset = queryset.annotate(user_email_det=Collate("user__email", "C"))
+        return super().get_search_results(request, queryset, search_term)
 
     def has_add_permission(self, request):
         return False

@@ -1,7 +1,11 @@
 from django.urls import reverse
 
-from mesads.app.models import ADS, DemandeAccesLectureSeule
+from mesads.app.models import (
+    ADS,
+    DemandeAccesLectureSeule,
+)
 from mesads.unittest import ClientTestCase
+from mesads.users.models import ReadOnlyAccessAuditEntry
 
 
 class TestConsultationADSSearchView(ClientTestCase):
@@ -46,6 +50,32 @@ class TestConsultationADSSearchView(ClientTestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual([self.ads], list(response.context["results"]))
+
+    def test_journal_recherche(self):
+        self.inspecteur_client.get(
+            reverse(
+                "app.consultation_search",
+                query={
+                    "departement": self.ads_manager_administrator.prefecture.id,
+                    "numero": self.ads.number,
+                },
+            )
+        )
+        entree = ReadOnlyAccessAuditEntry.objects.get()
+        self.assertEqual(entree.user, self.inspecteur_user)
+        self.assertEqual(entree.action, ReadOnlyAccessAuditEntry.Action.SEARCH)
+        self.assertEqual(
+            entree.criteres,
+            {
+                "departement": str(self.ads_manager_administrator.prefecture.id),
+                "numero": self.ads.number,
+            },
+        )
+        self.assertIsNone(entree.ads)
+
+    def test_pas_de_journal_sans_recherche(self):
+        self.inspecteur_client.get(reverse("app.consultation_search"))
+        self.assertFalse(ReadOnlyAccessAuditEntry.objects.exists())
 
     def test_filter_on_commune(self):
         response = self.inspecteur_client.get(
@@ -141,6 +171,22 @@ class TestConsultationADSExportPDFView(ClientTestCase):
         )
         self.assertEqual(response.status_code, 200)
 
+        entree = ReadOnlyAccessAuditEntry.objects.get()
+        self.assertEqual(entree.user, self.inspecteur_user)
+        self.assertEqual(entree.action, ReadOnlyAccessAuditEntry.Action.EXPORT)
+        self.assertEqual(entree.ads, self.ads)
+
+    def test_consultation_ads(self):
+        response = self.inspecteur_client.get(
+            reverse("app.consultation_ads", kwargs={"ads_id": self.ads.id})
+        )
+        self.assertEqual(response.status_code, 200)
+
+        entree = ReadOnlyAccessAuditEntry.objects.get()
+        self.assertEqual(entree.user, self.inspecteur_user)
+        self.assertEqual(entree.action, ReadOnlyAccessAuditEntry.Action.VIEW)
+        self.assertEqual(entree.ads, self.ads)
+
     def test_get_pdf_404(self):
         response = self.inspecteur_client.get(
             reverse(
@@ -149,3 +195,4 @@ class TestConsultationADSExportPDFView(ClientTestCase):
             )
         )
         self.assertEqual(response.status_code, 404)
+        self.assertFalse(ReadOnlyAccessAuditEntry.objects.exists())
