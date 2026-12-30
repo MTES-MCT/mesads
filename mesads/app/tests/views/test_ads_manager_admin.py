@@ -15,11 +15,13 @@ from mesads.app.models import (
     EntreeRegistreTransaction,
     InscriptionListeAttente,
 )
+from mesads.fradm.models import Aeroport
 from mesads.unittest import ClientTestCase
 from mesads.users.models import PermissionAuditEntry
 
 from ..factories import (
     ADSFactory,
+    ADSManagerFactory,
     DemandeGestionPrefectureFactory,
     InscriptionListeAttenteFactory,
 )
@@ -73,6 +75,70 @@ class TestADSManagerAdminRequestsView(ClientTestCase):
             {"sort": "name"},
         )
         self.assertEqual(resp.status_code, 200)
+
+    def test_affichage_verification_siret(self):
+        url = reverse(
+            "app.ads-manager-admin.requests",
+            kwargs={"prefecture_id": self.ads_manager_administrator.prefecture_id},
+        )
+
+        resp = self.client_prefecture.get(url)
+        self.assertContains(resp, "Non transmis")
+        self.assertContains(resp, "Vérification en cours")
+
+        self.ads_manager_request.siret_proconnect = "21350173400012"
+        self.ads_manager_request.verification_siret = (
+            ADSManagerRequest.VERIFICATION_SIRET_INCOHERENT
+        )
+        self.ads_manager_request.verification_siret_details = {
+            "motif": "Établissement situé à RENNES (35238).",
+            "denomination": "COMMUNE DE RENNES",
+        }
+        self.ads_manager_request.save()
+
+        resp = self.client_prefecture.get(url)
+        self.assertContains(resp, "21350173400012")
+        self.assertContains(resp, "COMMUNE DE RENNES")
+        self.assertContains(resp, "fr-badge--warning")
+        self.assertContains(resp, "Établissement situé à RENNES (35238).")
+
+        # Le résultat reste affiché une fois la demande traitée.
+        self.ads_manager_request.statut = ADSManagerRequest.ACCEPTE
+        self.ads_manager_request.save()
+
+        resp = self.client_prefecture.get(url)
+        self.assertContains(resp, "fr-badge--warning")
+        self.assertContains(resp, "Établissement situé à RENNES (35238).")
+
+    def test_pas_de_verification_siret_pour_les_prefectures_et_aeroports(self):
+        url = reverse(
+            "app.ads-manager-admin.requests",
+            kwargs={"prefecture_id": self.ads_manager_administrator.prefecture_id},
+        )
+        nb_en_cours = (
+            self.client_prefecture.get(url)
+            .content.decode()
+            .count("Vérification en cours")
+        )
+        self.ads_manager_request.siret_proconnect = "21350173400012"
+
+        aeroport = Aeroport.objects.create(name="Rennes", departement="35")
+        for ads_manager in (
+            self.ads_manager_prefecture,
+            ADSManagerFactory(
+                for_object=aeroport,
+                administrator=self.ads_manager_administrator,
+            ),
+        ):
+            with self.subTest(ads_manager=str(ads_manager)):
+                self.ads_manager_request.ads_manager = ads_manager
+                self.ads_manager_request.save()
+
+                resp = self.client_prefecture.get(url)
+                self.assertNotContains(resp, "21350173400012")
+                self.assertContains(
+                    resp, "Vérification en cours", count=nb_en_cours - 1
+                )
 
 
 class TestExportPrefecture(ClientTestCase):

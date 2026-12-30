@@ -157,6 +157,7 @@ CRON_CLASSES = [
     "mesads.app.crons.UpdateStatutDemandeGestionPrefecture",
     "mesads.app.crons.NotificationExpirationADSManagerRequest",
     "mesads.app.crons.UpdateStatutADSManagerRequest",
+    "mesads.app.crons.VerificationSiretADSManagerRequest",
 ]
 
 AUTH_USER_MODEL = "users.User"

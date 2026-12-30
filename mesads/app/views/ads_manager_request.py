@@ -13,6 +13,7 @@ from ..forms import (
     ADSManagerForm,
 )
 from ..models import ADSManagerRequest, DemandeGestionPrefecture
+from ..services.verification_siret import verifier_siret_demande
 
 
 class DemandeGestionADSView(FormView):
@@ -26,6 +27,7 @@ class DemandeGestionADSView(FormView):
         ads_manager_request, created = ADSManagerRequest.objects.get_or_create(
             user=self.request.user,
             ads_manager=form.cleaned_data["ads_manager"],
+            defaults={"siret_proconnect": self.request.user.proconnect_siret},
         )
 
         # Request already exists
@@ -40,6 +42,10 @@ class DemandeGestionADSView(FormView):
             )
         # Send notifications to administrators.
         else:
+            # Si l'API de l'INSEE ne répond pas, le cron
+            # VerificationSiretADSManagerRequest réessaiera.
+            verifier_siret_demande(ads_manager_request)
+
             messages.success(
                 self.request,
                 format_html(

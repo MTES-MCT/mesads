@@ -33,6 +33,7 @@ omit = [
     "mesads/conftest.py",
     "mesads/admin_views.py",
     "*/unittest.py",
+    "mesads/vehicules_relais/management/commands/vehicule_dev_data.py",
     # We should probably keep admin.py in coverage, but since it's only for
     # admins let's avoid over-engineering.
     "*/admin.py",

@@ -17,6 +17,9 @@ from mesads.app.services.liste_attente import (
     notification_delai_liste_attente,
     suppression_inscriptions_archivees,
 )
+from mesads.app.services.verification_siret import (
+    verifier_siret_demandes_en_attente,
+)
 from mesads.users.services import (
     NOTIFICATION_BATCH_SIZE,
     delete_old_user_audit_entries,
@@ -187,3 +190,15 @@ class UpdateStatutADSManagerRequest(CronJobBase):
     def do(self):
         nb_expirees = update_statut_ads_manager_request()
         return f"{nb_expirees} demandes de gestion ADS ont expiré"
+
+
+class VerificationSiretADSManagerRequest(CronJobBase):
+    # Toutes les heures
+    schedule = Schedule(run_every_mins=60)
+
+    code = "verification_siret_ads_manager_request"
+
+    @sentry_exceptions
+    def do(self):
+        nb_verifiees = verifier_siret_demandes_en_attente()
+        return f"{nb_verifiees} SIRET de demandes de gestion ADS ont été vérifiés"

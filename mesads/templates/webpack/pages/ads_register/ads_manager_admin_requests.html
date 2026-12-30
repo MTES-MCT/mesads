@@ -71,6 +71,14 @@
         <a class="fr-link" href="{% url 'app.ads-manager-admin.requests' prefecture_id=ads_manager_administrator.prefecture.id %}">Voir toutes les demandes</a>
       </p>
     {% endif %}
+    <div class="fr-alert fr-alert--warning fr-alert--sm fr-mb-2w">
+      <p>
+        Le SIRET transmis par ProConnect est comparé à l'administration demandée d'après les données de l'INSEE. Ce n'est qu'une aide :
+        un résultat « Incohérent » n'empêche pas d'autoriser la demande (agent d'un EPCI,
+        service mutualisé, commune nouvelle…), et un résultat « Cohérent » ne dispense
+        pas de vérifier vous-même que le demandeur est bien habilité.
+      </p>
+    </div>
     <div class="fr-table__wrapper">
       <div class="fr-table__container">
         <div class="fr-table__content">
@@ -80,6 +88,7 @@
               <tr>
                 <th>Utilisateur</th>
                 <th>Administration</th>
+                <th>SIRET ProConnect</th>
                 <th>Date de la demande</th>
                 <th>Dernière connexion de l'utilisateur</th>
                 <th>Statut</th>
@@ -94,6 +103,28 @@
                     {{ ads_manager_request.user.email }}
                   </td>
                   <td>{{ ads_manager_request.ads_manager.content_object.display_text|capfirst }}</td>
+                  <td>
+                    {% if ads_manager_request.verification_siret_applicable %}
+                      {% with verification=ads_manager_request.verification_siret details=ads_manager_request.verification_siret_details %}
+                        <p class="fr-mb-1v">{{ ads_manager_request.siret_proconnect|default:"Non transmis" }}</p>
+                        {% if details.denomination %}
+                          <p class="fr-text--xs fr-mb-1v">{{ details.denomination }}</p>
+                        {% endif %}
+                        {% if verification == ads_manager_request.VERIFICATION_SIRET_COHERENT %}
+                          <p class="fr-badge fr-badge--sm fr-badge--success">Cohérent</p>
+                        {% elif verification == ads_manager_request.VERIFICATION_SIRET_INCOHERENT %}
+                          <p class="fr-badge fr-badge--sm fr-badge--warning">Incohérent</p>
+                        {% elif verification == ads_manager_request.VERIFICATION_SIRET_NON_VERIFIABLE %}
+                          <p class="fr-badge fr-badge--sm fr-badge--info">Non vérifiable</p>
+                        {% else %}
+                          <p class="fr-badge fr-badge--sm fr-badge--no-icon">Vérification en cours</p>
+                        {% endif %}
+                        {% if details.motif %}
+                          <p class="fr-text--xs fr-mt-1v fr-mb-0">{{ details.motif }}</p>
+                        {% endif %}
+                      {% endwith %}
+                    {% endif %}
+                  </td>
                   <td>{{ ads_manager_request.created_at|date:"d/m/Y" }}</td>
                   <td>{{ ads_manager_request.user.last_login|date:"d/m/Y" }}</td>
                   <td>
@@ -135,7 +166,7 @@
                 </tr>
               {% empty %}
                 <tr>
-                  <td colspan="7">Aucune demande en cours</td>
+                  <td colspan="8">Aucune demande en cours</td>
                 </tr>
               {% endfor %}
             </tbody>

@@ -1,11 +1,9 @@
 import itertools
 import json
-import logging
 import os
 import re
 from datetime import date, datetime
 
-import requests
 import reversion
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
@@ -19,6 +17,7 @@ from django.utils import timezone
 from django.utils.html import mark_safe
 from django_cleanup import cleanup
 
+from mesads.common.api_insee import ReponseSiret, get_etablissement
 from mesads.common.mixins import (
     CharFieldsStripperMixin,
     SmartValidationMixin,
@@ -410,6 +409,35 @@ class ADSManagerRequest(DemandeAcces):
         related_name="ads_manager_requests",
     )
 
+    # Copie du SIRET transmis par ProConnect au moment de la demande :
+    # `User.proconnect_siret` est mis à jour à chaque connexion.
+    siret_proconnect = models.CharField(
+        "SIRET ProConnect au moment de la demande",
+        default="",
+        blank=True,
+    )
+
+    VERIFICATION_SIRET_EN_ATTENTE = "EN_ATTENTE"
+    VERIFICATION_SIRET_COHERENT = "COHERENT"
+    VERIFICATION_SIRET_INCOHERENT = "INCOHERENT"
+    VERIFICATION_SIRET_NON_VERIFIABLE = "NON_VERIFIABLE"
+    VERIFICATIONS_SIRET = [
+        (VERIFICATION_SIRET_EN_ATTENTE, "En attente de vérification"),
+        (VERIFICATION_SIRET_COHERENT, "Cohérent avec l'administration demandée"),
+        (VERIFICATION_SIRET_INCOHERENT, "Incohérent avec l'administration demandée"),
+        (VERIFICATION_SIRET_NON_VERIFIABLE, "Non vérifiable"),
+    ]
+    verification_siret = models.CharField(
+        "Vérification du SIRET auprès de l'INSEE",
+        choices=VERIFICATIONS_SIRET,
+        default=VERIFICATION_SIRET_EN_ATTENTE,
+    )
+    verification_siret_details = models.JSONField(
+        "Détails de la vérification du SIRET",
+        default=dict,
+        blank=True,
+    )
+
     class Meta:
         unique_together = (("user", "ads_manager"),)
         verbose_name = "Demande pour devenir gestionnaire ADS"
@@ -417,6 +445,10 @@ class ADSManagerRequest(DemandeAcces):
 
     def __str__(self):
         return f"Requete de {self.user} pour être administrateur de {self.ads_manager}"
+
+    @property
+    def verification_siret_applicable(self):
+        return issubclass(self.ads_manager.content_type.model_class(), (Commune, EPCI))
 
 
 @reversion.register
@@ -486,31 +518,7 @@ def validate_siret(value):
     if not re.match(r"^\d{14}$", value):
         raise ValidationError("Un SIRET doit être composé de 14 numéros")
 
-    if not settings.INSEE_TOKEN:
-        return
-
-    try:
-        resp = requests.get(
-            f"https://api.insee.fr/api-sirene/3.11/siret/{value}",
-            headers={"X-INSEE-Api-Key-Integration": settings.INSEE_TOKEN},
-            timeout=1,
-        )
-
-    # INSEE API did not answer fast enough, consider the number is valid
-    except requests.exceptions.Timeout:
-        logging.exception("Timeout while verifying SIRET validity. Skip validation.")
-        return
-    except requests.exceptions.RequestException:
-        logging.exception(
-            "Unknown error while verifying SIRET validity. Skip validation."
-        )
-        return
-
-    # Ok
-    if resp.status_code >= 200 and resp.status_code < 300:
-        return
-
-    if resp.status_code == 404:
+    if get_etablissement(value).statut == ReponseSiret.INCONNU:
         raise ValidationError(
             (
                 "D'après les données de l'INSEE, ce SIRET est invalide. "
@@ -518,104 +526,6 @@ def validate_siret(value):
                 "l'INSEE ne soient pas encore à jour. Dans ce cas, laissez ce champ "
                 "vide puis complétez le d'ici quelques jours."
             )
-        )
-
-    if resp.status_code == 429:
-        logging.info(
-            f"INSEE API rate limit reached, could not verify SIRET validity {value}"
-        )
-        return
-
-    # SIRET is valid, but not diffusable
-    #
-    # "La loi permet aux personnes physiques de s'opposer à la diffusion de
-    # leurs données: les siren et siret correspondants sont alors qualifiés de
-    # «non-diffusibles»."
-    try:
-        resp_json = resp.json()
-    except requests.exceptions.JSONDecodeError:
-        pass
-    else:
-        if resp.status_code == 403 and "non diffusable" in resp_json.get(
-            "header", {}
-        ).get("message", ""):
-            return
-
-    # Unknown case, log it to sentry for future investigation
-    logging.error(
-        "Unknown return value from INSEE API while checking for SIRET validity",
-        extra={
-            "insee": value,
-            "resp_status_code": resp.status_code,
-            "resp": resp.text,
-        },
-    )
-
-
-def validate_siren(siren: str) -> None:
-    siren = siren.strip().replace(" ", "")
-
-    if len(siren) != 9:
-        raise ValidationError(
-            "Le numéro SIREN doit contenir exactement 9 chiffres.",
-        )
-
-    if not siren.isdigit():
-        raise ValidationError(
-            "Le numéro SIREN ne doit contenir que des chiffres.",
-        )
-
-    try:
-        response = requests.get(
-            f"https://api.insee.fr/api-sirene/3.11/siren/{siren}",
-            headers={"X-INSEE-Api-Key-Integration": settings.INSEE_TOKEN},
-            timeout=5,
-        )
-
-    except requests.Timeout as exc:
-        raise ValidationError(
-            (
-                "La vérification du numéro SIREN a expiré. "
-                "Veuillez réessayer ultérieurement."
-            ),
-        ) from exc
-
-    except requests.ConnectionError as exc:
-        raise ValidationError(
-            ("Impossible de contacter le service de vérification des numéros SIREN."),
-        ) from exc
-
-    except requests.RequestException as exc:
-        raise ValidationError(
-            "Une erreur est survenue lors de la vérification du numéro SIREN.",
-        ) from exc
-
-    if response.status_code == 404:
-        raise ValidationError(
-            "Ce numéro SIREN n'existe pas.",
-        )
-
-    if response.status_code in (401, 403):
-        raise ValidationError(
-            "Le service de vérification des numéros SIREN est mal configuré.",
-        )
-
-    if response.status_code == 429:
-        raise ValidationError(
-            (
-                "Le service de vérification des numéros SIREN reçoit trop "
-                "de demandes. Veuillez réessayer ultérieurement."
-            ),
-        )
-
-    if response.status_code >= 500:
-        raise ValidationError(
-            "Le service de vérification des numéros SIREN est indisponible.",
-        )
-
-    if not response.ok:
-        raise ValidationError(
-            "Le numéro SIREN n'a pas pu être vérifié.",
         )
 
 

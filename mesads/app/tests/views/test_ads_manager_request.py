@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib import messages
 from django.core import mail
 from django.urls import reverse
@@ -75,6 +77,27 @@ class TestADSManagerRequestView(ClientTestCase):
         self.assertEqual(list(resp.context["messages"])[0].level, messages.WARNING)
         # No new email
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_create_verifie_le_siret(self):
+        self.auth_user.proconnect_siret = "21350173400012"
+        self.auth_user.save()
+
+        with patch(
+            "mesads.app.views.ads_manager_request.verifier_siret_demande"
+        ) as mock:
+            self.auth_client.post(
+                reverse("app.ads-manager.demande_gestion_ads"),
+                {"commune": self.commune.id, "is_ads_manager": "on"},
+            )
+            # Demande existante : pas de nouvelle vérification.
+            self.auth_client.post(
+                reverse("app.ads-manager.demande_gestion_ads"),
+                {"commune": self.commune.id, "is_ads_manager": "on"},
+            )
+
+        demande = ADSManagerRequest.objects.get(user=self.auth_user)
+        self.assertEqual(demande.siret_proconnect, "21350173400012")
+        mock.assert_called_once_with(demande)
 
     def test_create_commune_notification_false(self):
         """The ADSManagerAdministrator of self.commune is linked to the
