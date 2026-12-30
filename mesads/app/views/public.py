@@ -344,9 +344,6 @@ class PlanSiteView(TemplateView):
         ]
 
         if self.request.user.is_authenticated:
-            liens_authentifie = [
-                {"nom_url": "Déconnexion", "url": reverse("oidc_logout")},
-            ]
             demandes_prefecture = self.request.user.demandes_gestion_prefecture.filter(
                 statut=DemandeGestionPrefecture.ACCEPTE
             )
@@ -467,9 +464,7 @@ class PlanSiteView(TemplateView):
                         "url": reverse("vehicules-relais.proprietaire.new"),
                     },
                 ]
-            context["liens_plan"] = (
-                liens_base_1 + liens_authentifie + liens_plan + liens_base_2
-            )
+            context["liens_plan"] = liens_base_1 + liens_plan + liens_base_2
             return context
         else:
             liens_plan = [{"nom_url": "Se connecter", "url": reverse("override.login")}]

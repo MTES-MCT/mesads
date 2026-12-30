@@ -34,6 +34,7 @@ jobs:
         run: |
           /github/home/.local/bin/poetry run pytest -n 4 --cov=. --cov-report=term-missing --cov-fail-under=95
         env:
+          DB_NAME: mesads
           DB_HOST: postgres
           DB_PORT: 5432
           DB_USER: postgres
