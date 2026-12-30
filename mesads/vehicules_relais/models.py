@@ -126,7 +126,7 @@ class Vehicule(CharFieldsStripperMixin, SoftDeleteMixin, models.Model):
         verbose_name="Marque, modèle et série du véhicule",
     )
 
-    MOTIRISATIONS = (
+    MOTORISATIONS = (
         ("essence", "Essence"),
         ("diesel", "Diesel"),
         ("hybride", "Hybride"),
@@ -139,7 +139,7 @@ class Vehicule(CharFieldsStripperMixin, SoftDeleteMixin, models.Model):
 
     motorisation = models.CharField(
         max_length=64,
-        choices=MOTIRISATIONS,
+        choices=MOTORISATIONS,
         blank=True,
         null=False,
         verbose_name="Motorisation du véhicule",

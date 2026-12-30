@@ -52,24 +52,37 @@ Pour passer les migrations de la base de données, exécutez depuis le container
 # python manage.py migrate
 ```
 
+## Créer des données localement pour le développement:
+
+Depuis le container, vous pouvez lancer l'application et vous connecter une première fois via ProConnect pour instancier un utilisateur.
+Pour lui donner l'accès à l'admin django, vous pouvez ensuite lancer
+
+```bash
+python manage.py set_superuser <user_email>
+```
+
+
+Pour instancier les données des administrations et des vous pouvez lancer les commandes suivantes:
+
+```bash
+python manage.py loaddata administrations.json
+python manage.py load_ads_managers
+```
+
+Pour instancier des taxis relais, des ADS, des inscriptions de liste d'attente et des registres des transactions, vous pouvez utiliser les commandes suivantes:
+```bash
+python manage.py vehicule_dev_data
+python manage.py ads_dev_data
+python manage.py liste_attente_dev_data
+python manage.py transactions_dev_data
+```
+
+
+
 ## Depuis les données de production
 
-Pour importer les données de prod créez un fichier .local.env avec:
-
-```
-LOCAL_DATABASE=mesads
-
-SUPERUSER_USERNAME=root@root.com
-SUPERUSER_PASSWORD=password
-
-# Paris, Ille-et-Villaine, Hérault
-DEFAULT_ADS_MANAGER_ADMINISTRATOR="94 54 53"
-
-# Melesse, Aast
-DEFAULT_ADS_MANAGER="51431 62957"
-```
-
-Puis créez un fichier .prod.env avec:
+A ne faire qu'en cas de nécessité, sinon en local il faut instancier ses propres données.
+Pour importer les données de prod créez un fichier .prod.env avec:
 
 ```
 DATA_FILE=mesads.sql

@@ -42,12 +42,13 @@ omit = [
     "mesads/users/models.py",
     "mesads/app/crons.py",
     # Commandes a destination de la preprod pour peupler des données
-    "mesads/app/management/commands/ads_donnees_test.py",
+    "mesads/app/management/commands/ads_dev_data.py",
+    "mesads/app/management/commands/vehicule_dev_data.py",
+    "mesads/app/management/commands/liste_attente_data.py",
+    "mesads/app/management/commands/transactions_dev_data.py",
     "mesads/app/management/commands/load_ads_managers.py",
-    "mesads/app/management/commands/create_previous_update_logs.py",
     "mesads/app/management/commands/notify_prefectures_gestionnaires.py",
     "mesads/app/management/commands/import_creation_update_ads.py",
-    "mesads/app/management/commands/liste_attente_donnees_test.py",
     "mesads/fradm/management/commands/load_*.py",
 ]
 
