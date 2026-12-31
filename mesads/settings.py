@@ -68,7 +68,7 @@ else:
             dsn=os.environ["SENTRY_DSN"],
             integrations=[DjangoIntegration(), LoggingIntegration(level=logging.ERROR)],
             traces_sample_rate=0.01,
-            send_default_pii=True,
+            send_default_pii=False,
         )
 
 STORAGES = {
@@ -210,11 +210,11 @@ WSGI_APPLICATION = "mesads.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME", "mesads"),
-        "HOST": os.getenv("DB_HOST", "db"),
-        "PORT": os.getenv("DB_PORT", "5432"),
-        "USER": os.getenv("DB_USER", "postgres"),
-        "PASSWORD": os.getenv("DB_PASSWORD", "mesads"),
+        "NAME": os.environ["DB_NAME"],
+        "HOST": os.environ["DB_HOST"],
+        "PORT": os.environ["DB_PORT"],
+        "USER": os.environ["DB_USER"],
+        "PASSWORD": os.environ["DB_PASSWORD"],
     }
 }
 
@@ -286,9 +286,8 @@ STATICFILES_DIRS = [
 MEDIA_ROOT = BASE_DIR / "uploads"
 MEDIA_URL = "/uploads/"
 
-# Redirect to / after login/logout
+# Redirect to / after login
 LOGIN_REDIRECT_URL = "/"
-LOGOUT_REDIRECT_URL = "/"
 
 # Connexion ProConnect (OIDC)
 OIDC_RP_SIGN_ALGO = "RS256"
@@ -327,7 +326,6 @@ OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS = 4 * 60 * 60
 OIDC_STORE_ID_TOKEN = True
 OIDC_CALLBACK_CLASS = "mesads.mesads_oidc.views.ProConnectCallbackView"
 LOGOUT_REDIRECT_URL = "/auth/login"
-ALLOW_LOGOUT_GET_METHOD = True
 
 MESADS_CONTACT_EMAIL = "equipe@mesads.beta.gouv.fr"
 
@@ -370,13 +368,6 @@ if parse_env_bool("LOGGING_ENABLED", False):
         },
     }
 
-
-# By default an exception is raised if you try to add an administrator from the
-# admin page at
-# http://localhost:9400/admin/app/adsmanageradministrator/<id>/change/ because
-# too many form values are provided.
-# We set a large value to avoid the issue.
-DATA_UPLOAD_MAX_NUMBER_FIELDS = 2**16
 
 INSEE_TOKEN = os.getenv("INSEE_TOKEN")
 

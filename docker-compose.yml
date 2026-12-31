@@ -25,6 +25,12 @@ services:
     volumes:
       - .:/app
       - app-poetry:/home/mesads/.cache/pypoetry
+    environment:
+      DB_NAME: mesads
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: mesads
     depends_on:
       - db
       - maildev
